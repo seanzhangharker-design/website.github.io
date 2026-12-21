@@ -3,19 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sean Zhang — Now Broadcasting</title>
-<meta name="description" content="Sean Zhang's personal frequency. Student, hooper, curious mind.">
+<title>Sean Zhang — Now Broadcasting from San Jose</title>
+<meta name="description" content="Sean Zhang — San Jose, CA. Math competitor, researcher, ParagonX founder, hooper.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="grain"></div>
+<div class="tape-progress" aria-hidden="true"><div id="tapeFill"></div></div>
 
 <!-- Power-on overlay -->
 <div id="power" class="power">
   <div class="power-box">
-    <p class="mono small">SZ-1978 · AM/FM RECEIVER</p>
+    <p class="mono small">SZ-408 · AM/FM RECEIVER · SAN JOSE, CA</p>
     <button id="knob" class="knob" aria-label="Turn on the radio with sound"><span></span></button>
     <p class="mono">turn the knob to tune in <em>(sound on)</em></p>
     <button id="silent" class="link-btn mono small">or enter in silence →</button>
@@ -25,7 +26,7 @@
 <!-- Sticky radio dial -->
 <nav class="dial" id="dial" aria-label="Sections">
   <div class="dial-track">
-    <span data-go="intro">88</span><span data-go="about">92</span><span data-go="court">96</span><span data-go="road">100</span><span data-go="moments">104</span><span data-go="signoff">108</span>
+    <span data-go="intro">88</span><span data-go="about">90</span><span data-go="honors">93</span><span data-go="paragonx">96</span><span data-go="research">99</span><span data-go="court">102</span><span data-go="sanjose">105</span><span data-go="signoff">108</span>
     <div class="needle" id="needle"></div>
   </div>
   <div class="now mono"><span class="led" id="led"></span><span id="nowPlaying">STANDBY</span></div>
@@ -33,40 +34,129 @@
 </nav>
 
 <main>
+  <!-- 01 INTRO with parallax San Jose skyline -->
   <section id="intro" class="sec intro" data-station="vinyl" data-label="88.1 · WARMING UP">
-    <p class="mono kicker">Side A · Track 01</p>
-    <h1>Sean<br><span class="outline">Zhang</span></h1>
-    <p class="lede">San Jose, California. Student. Hooper. Perpetually curious.<br>You've found my frequency — stay a while.</p>
-    <p class="mono scroll-hint">▼ scroll to change the station</p>
-    <div class="cassette" aria-hidden="true">
-      <div class="label"><span>S.Z. — SAN JOSE MIX VOL.1</span></div>
-      <div class="reels"><i></i><i></i></div>
+    <div class="scene" aria-hidden="true">
+      <div class="layer sun" data-speed="0.15"></div>
+      <svg class="layer hills far" data-speed="0.3" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 220 Q200 120 380 190 T760 160 T1100 120 T1440 180 V300 H0Z"/></svg>
+      <svg class="layer hills near" data-speed="0.5" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 260 Q240 190 480 240 T960 220 T1440 250 V300 H0Z"/></svg>
+      <svg class="layer palms" data-speed="0.7" viewBox="0 0 1440 400" preserveAspectRatio="xMidYMax slice">
+        <g class="palm" transform="translate(120 0)"><path d="M40 400 Q46 260 60 150" stroke-width="10" fill="none"/><path d="M60 150 q-60 -10 -90 30 M60 150 q60 -20 95 20 M60 150 q-30 -50 -80 -50 M60 150 q30 -55 85 -45 M60 150 q5 -60 -10 -80"/></g>
+        <g class="palm" transform="translate(1180 30) scale(.85)"><path d="M40 400 Q30 260 50 150" stroke-width="10" fill="none"/><path d="M50 150 q-60 -10 -90 30 M50 150 q60 -20 95 20 M50 150 q-30 -50 -80 -50 M50 150 q30 -55 85 -45 M50 150 q5 -60 -10 -80"/></g>
+        <g class="palm" transform="translate(1290 90) scale(.6)"><path d="M40 400 Q46 260 60 150" stroke-width="10" fill="none"/><path d="M60 150 q-60 -10 -90 30 M60 150 q60 -20 95 20 M60 150 q-30 -50 -80 -50 M60 150 q30 -55 85 -45"/></g>
+      </svg>
+    </div>
+    <div class="intro-text" data-speed="-0.2">
+      <p class="mono kicker">Side A · Track 01 · San Jose, CA</p>
+      <h1>Sean<br><span class="outline">Zhang</span></h1>
+      <p class="lede">Mathlete. Researcher. Hooper.<br>Broadcasting from San Jose — stay a while.</p>
+      <p class="mono scroll-hint">▼ scroll to change the station</p>
     </div>
   </section>
 
-  <section id="about" class="sec about" data-station="classical" data-label="92.0 · CLASSICAL">
+  <div class="marquee" aria-hidden="true"><div class="marquee-inner" data-dir="1">SAN JOSE ✦ MATH ✦ RESEARCH ✦ PARAGONX ✦ HOOPS ✦ 408 ✦ SAN JOSE ✦ MATH ✦ RESEARCH ✦ PARAGONX ✦ HOOPS ✦ 408 ✦</div></div>
+
+  <!-- 02 ABOUT -->
+  <section id="about" class="sec about" data-station="classical" data-label="90.3 · CLASSICAL">
     <div class="grid">
       <figure class="polaroid" style="--r:-4deg">
         <div class="inner">
-          <div class="front"><img src="assets/img/mit.jpg" alt="Sean standing in front of the MIT dome at dusk" loading="lazy"><figcaption>Killian Court, dusk</figcaption></div>
-          <div class="back"><p>Summer in Cambridge. The dome lights up right when the sky turns purple.</p></div>
+          <div class="front"><img src="assets/img/mit.jpg" style="object-position:58% 60%" alt="Sean in front of the MIT dome at dusk" loading="lazy"><figcaption>Cambridge, at dusk</figcaption></div>
+          <div class="back"><p>A San Jose kid, a long way from home, and loving it.</p></div>
         </div>
       </figure>
       <div class="text">
         <p class="mono kicker">Track 02 · About</p>
         <h2>Hello, I'm Sean.</h2>
-        <p>I'm a student at <strong>The Harker School</strong> in San Jose, California. I like problems that take a while to crack, games that come down to the last possession, and long walks with a good playlist.</p>
-        <p class="type mono" id="typer" data-words="builder.|point guard.|night-walker.|lifelong learner."></p>
+        <p>I'm a student at <strong>The Harker School</strong> in San Jose, California. I love competition math, building things that help people, and games that come down to the last possession.</p>
+        <p class="type mono" id="typer" data-words="mathlete.|researcher.|point guard.|teacher at ParagonX.|San Jose native."></p>
         <p class="hint mono small">✎ tip: click a polaroid to flip it</p>
       </div>
     </div>
   </section>
 
-  <section id="court" class="sec court" data-station="jazz" data-label="96.3 · LATE-NIGHT JAZZ">
+  <!-- 03 HONORS -->
+  <section id="honors" class="sec honors" data-station="jazz" data-label="93.1 · HALL OF FAME JAZZ">
+    <p class="mono kicker center">Track 03 · Honors &amp; Awards</p>
+    <h2 class="center slide-in">The trophy shelf.</h2>
+    <div class="awards">
+      <article class="award" style="--r:-2deg">
+        <div class="medal">🏅</div>
+        <h3>BMT Top 10</h3>
+        <p class="mono small">Berkeley Math Tournament · 2026</p>
+        <p>Top 10 overall in the General Test out of <b class="count" data-to="1930">0</b> competitors at the world's largest in-person math competition.</p>
+      </article>
+      <article class="award" style="--r:1.5deg">
+        <div class="medal">∑</div>
+        <h3><span class="count" data-to="2">0</span>× AIME Qualifier</h3>
+        <p class="mono small">Mathematical Association of America</p>
+        <p>Qualified twice for the American Invitational Mathematics Examination through the AMC.</p>
+      </article>
+      <article class="award" style="--r:-1deg">
+        <div class="medal">{ }</div>
+        <h3>USACO Silver</h3>
+        <p class="mono small">USA Computing Olympiad</p>
+        <p>Promoted to the Silver division of the national algorithmic programming olympiad.</p>
+      </article>
+    </div>
+    <figure class="polaroid wide" style="--r:2deg">
+      <div class="inner">
+        <div class="front"><img src="assets/img/bmt.png" style="object-position:50% 70%" alt="Berkeley Math Tournament 2026 award winners on stage" loading="lazy"><figcaption>BMT 2026 · UC Berkeley</figcaption></div>
+        <div class="back"><p>On stage at Berkeley with the top finishers. Worth every practice problem.</p></div>
+      </div>
+    </figure>
+  </section>
+
+  <!-- 04 PARAGONX -->
+  <section id="paragonx" class="sec paragonx" data-station="classical" data-label="96.5 · PARAGONX PUBLIC RADIO">
+    <div class="px-wrap">
+      <p class="mono kicker">Track 04 · ParagonX</p>
+      <h2 class="px-title slide-in">Paragon<span>X</span></h2>
+      <p class="px-sub">A student-founded nonprofit making competition math accessible.</p>
+      <div class="px-cards">
+        <div class="px-card"><span class="mono">01</span><h4>Teach</h4><p>I lead lessons introducing students to math competitions — AMC, AIME, and beyond.</p></div>
+        <div class="px-card"><span class="mono">02</span><h4>Mentor</h4><p>Problem-solving strategies, practice sets, and the confidence to sit down at a hard test.</p></div>
+        <div class="px-card"><span class="mono">03</span><h4>Open doors</h4><p>Built by students, for students — so talent isn't limited by access.</p></div>
+      </div>
+      <div class="chalk mono" aria-hidden="true">a² + b² = c² &nbsp; ∑ 1/n² = π²/6 &nbsp; e^{iπ} + 1 = 0 &nbsp; C(n,k)</div>
+    </div>
+  </section>
+
+  <!-- 05 RESEARCH -->
+  <section id="research" class="sec research" data-station="rain" data-label="99.7 · RAIN ON GLASS">
+    <p class="mono kicker center">Track 05 · Research</p>
+    <h2 class="center slide-in">Smart glasses for real-time<br>sign language translation.</h2>
+    <p class="center mono small">Sean Zhang &amp; Jeremy Zhang · 2026</p>
+    <div class="grid research-grid">
+      <div class="text">
+        <p>Roughly 250,000–500,000 people in the U.S. and Canada use ASL, yet existing translation tools like motion-tracking gloves are expensive and unwieldy. We built a portable, wearable alternative.</p>
+        <p>We trained a <b>CNN</b> on several thousand self-captured images of ASL vocabulary, quantized it with <b>TensorFlow Lite</b>, and deployed it on a <b>Raspberry Pi 4</b> with a camera, OLED display, and push button.</p>
+        <div class="stats">
+          <div><b class="count" data-to="76.7" data-dec="1">0</b><span>% accuracy</span></div>
+          <div><b class="count" data-to="0.3" data-dec="1">0</b><span>sec latency</span></div>
+          <div><b class="count" data-to="13">0</b><span>ASL gestures</span></div>
+        </div>
+        <p class="mono small">Next: 3D hand-joint mapping &amp; temporal video analysis for full sentences.</p>
+        <div class="links left">
+          <a class="btn mono" href="assets/img/poster.png" target="_blank" rel="noopener">View poster ↗</a>
+          <a class="btn mono" href="assets/asl-abstract.pdf" target="_blank" rel="noopener">Read abstract ↗</a>
+        </div>
+      </div>
+      <a class="poster" href="assets/img/poster.png" target="_blank" rel="noopener">
+        <img src="assets/img/poster.png" alt="Research poster: Smart Glasses for Real Time Sign Language Translation" loading="lazy">
+        <span class="mono small">click to enlarge</span>
+      </a>
+    </div>
+  </section>
+
+  <div class="marquee alt" aria-hidden="true"><div class="marquee-inner" data-dir="-1">GO EAGLES ✦ #20 ✦ GO EAGLES ✦ #20 ✦ GO EAGLES ✦ #20 ✦ GO EAGLES ✦ #20 ✦ GO EAGLES ✦ #20 ✦</div></div>
+
+  <!-- 06 COURT -->
+  <section id="court" class="sec court" data-station="jazz" data-label="102.3 · LATE-NIGHT JAZZ">
     <div class="grid rev">
       <div class="text">
-        <p class="mono kicker">Track 03 · On the Court</p>
-        <h2>No. 20</h2>
+        <p class="mono kicker">Track 06 · On the Court</p>
+        <h2 class="slide-in">No. 20</h2>
         <p>Harker Eagles basketball. Early practices, squeaky sneakers, and learning that the best plays usually aren't your own shot.</p>
         <div class="hoop-game">
           <button id="shoot" class="btn mono">Take a free throw 🏀</button>
@@ -75,56 +165,48 @@
       </div>
       <figure class="polaroid" style="--r:3deg">
         <div class="inner">
-          <div class="front"><img src="assets/img/court.png" alt="Sean in a Harker #20 basketball jersey holding a ball" loading="lazy"><figcaption>#20, Harker</figcaption></div>
+          <div class="front"><img src="assets/img/court.png" style="object-position:50% 25%" alt="Sean in a Harker #20 basketball jersey" loading="lazy"><figcaption>#20, Harker</figcaption></div>
           <div class="back"><p>Media day. Trying very hard to look serious.</p></div>
         </div>
       </figure>
     </div>
   </section>
 
-  <section id="road" class="sec road" data-station="rain" data-label="100.7 · RAIN ON GLASS">
-    <div class="grid">
-      <figure class="polaroid small-photo" style="--r:-2deg">
-        <div class="inner">
-          <div class="front"><img src="assets/img/harvard.png" alt="Sean beside the John Harvard statue" loading="lazy"><figcaption>Harvard Yard</figcaption></div>
-          <div class="back"><p>Rubbing the shoe is for tourists. (I may have rubbed the shoe.)</p></div>
-        </div>
-      </figure>
-      <div class="text">
-        <p class="mono kicker">Track 04 · On the Road</p>
-        <h2>Where I'm headed.</h2>
-        <ul class="ticket mono">
-          <li><span>FROM</span> San Jose, CA (408)</li>
-          <li><span>VIA</span> Boston · Cambridge</li>
-          <li><span>TO</span> somewhere new — always coming home to SJ</li>
-        </ul>
-        <p>Born and raised under San Jose sun — taco trucks, Santana Row, and Mt. Hamilton on the horizon. Visiting campuses back east made the future feel real. I'm interested in how things work — and in building things that make them work better.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="moments" class="sec moments" data-station="summer" data-label="104.5 · SUMMER FM">
-    <p class="mono kicker center">Track 05 · Moments</p>
-    <h2 class="center">The B-sides.</h2>
+  <!-- 07 SAN JOSE / MOMENTS -->
+  <section id="sanjose" class="sec moments" data-station="summer" data-label="105.5 · SAN JOSE SUMMER FM">
+    <p class="mono kicker center">Track 07 · San Jose &amp; Moments</p>
+    <h2 class="center slide-in">The B-sides.</h2>
     <p class="center hint mono small">drag them around · click to flip</p>
-    <div class="table" id="table">
-      <figure class="polaroid drag" style="--r:-6deg;left:8%;top:10%">
+    <div class="table">
+      <figure class="polaroid drag" style="--r:-6deg;left:2%;top:8%">
         <div class="inner">
-          <div class="front"><img src="assets/img/carnival.jpg" alt="Sean and a friend in giant green sunglasses at a carnival" loading="lazy"><figcaption>Big glasses, bigger energy</figcaption></div>
+          <div class="front"><img src="assets/img/carnival.jpg" style="object-position:88% 50%" alt="Sean in giant green sunglasses at a carnival" loading="lazy"><figcaption>Big glasses, bigger energy</figcaption></div>
           <div class="back"><p>School carnival. Highly recommend the sunglasses.</p></div>
         </div>
       </figure>
-      <figure class="polaroid drag" style="--r:5deg;left:55%;top:4%">
+      <figure class="polaroid drag" style="--r:4deg;left:36%;top:0%">
         <div class="inner">
-          <div class="front"><img src="assets/img/grad.png" alt="Sean in a white shirt and tie wearing a purple lei at graduation" loading="lazy"><figcaption>Graduation walk</figcaption></div>
+          <div class="front"><img src="assets/img/grad.png" style="object-position:55% 30%" alt="Sean in a white shirt and tie wearing a purple lei at graduation" loading="lazy"><figcaption>Graduation walk</figcaption></div>
           <div class="back"><p>One chapter closes, a lei goes on.</p></div>
         </div>
       </figure>
+      <figure class="polaroid drag" style="--r:-3deg;left:68%;top:12%">
+        <div class="inner">
+          <div class="front"><img src="assets/img/harvard.png" style="object-position:82% 55%" alt="Sean beside the John Harvard statue" loading="lazy"><figcaption>Harvard Yard</figcaption></div>
+          <div class="back"><p>Rubbing the shoe is for tourists. (I may have rubbed the shoe.)</p></div>
+        </div>
+      </figure>
     </div>
+    <ul class="ticket mono center-block">
+      <li><span>FROM</span> San Jose, CA (408)</li>
+      <li><span>VIA</span> Berkeley · Boston · Cambridge</li>
+      <li><span>TO</span> somewhere new — always coming home to SJ</li>
+    </ul>
   </section>
 
+  <!-- 08 SIGN-OFF -->
   <section id="signoff" class="sec signoff" data-station="vinyl" data-label="108.0 · SIGN-OFF">
-    <p class="mono kicker center">Track 06 · Sign-off</p>
+    <p class="mono kicker center">Track 08 · Sign-off</p>
     <h2 class="center">Let's talk.</h2>
     <div class="links">
       <a class="btn mono" href="https://www.linkedin.com/in/sean-zhang-97093738a/" target="_blank" rel="noopener">LinkedIn ↗</a>
