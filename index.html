@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sean Zhang — Now Broadcasting</title>
+<meta name="description" content="Sean Zhang's personal frequency. Student, hooper, curious mind.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="grain"></div>
+
+<!-- Power-on overlay -->
+<div id="power" class="power">
+  <div class="power-box">
+    <p class="mono small">SZ-1978 · AM/FM RECEIVER</p>
+    <button id="knob" class="knob" aria-label="Turn on the radio with sound"><span></span></button>
+    <p class="mono">turn the knob to tune in <em>(sound on)</em></p>
+    <button id="silent" class="link-btn mono small">or enter in silence →</button>
+  </div>
+</div>
+
+<!-- Sticky radio dial -->
+<nav class="dial" id="dial" aria-label="Sections">
+  <div class="dial-track">
+    <span data-go="intro">88</span><span data-go="about">92</span><span data-go="court">96</span><span data-go="road">100</span><span data-go="moments">104</span><span data-go="signoff">108</span>
+    <div class="needle" id="needle"></div>
+  </div>
+  <div class="now mono"><span class="led" id="led"></span><span id="nowPlaying">STANDBY</span></div>
+  <button id="mute" class="mute mono" aria-label="Toggle sound">♪ ON</button>
+</nav>
+
+<main>
+  <section id="intro" class="sec intro" data-station="vinyl" data-label="88.1 · WARMING UP">
+    <p class="mono kicker">Side A · Track 01</p>
+    <h1>Sean<br><span class="outline">Zhang</span></h1>
+    <p class="lede">Student. Hooper. Perpetually curious.<br>You've found my frequency — stay a while.</p>
+    <p class="mono scroll-hint">▼ scroll to change the station</p>
+    <div class="cassette" aria-hidden="true">
+      <div class="label"><span>S.Z. — MIXTAPE VOL.1</span></div>
+      <div class="reels"><i></i><i></i></div>
+    </div>
+  </section>
+
+  <section id="about" class="sec about" data-station="classical" data-label="92.0 · CLASSICAL">
+    <div class="grid">
+      <figure class="polaroid" style="--r:-4deg">
+        <div class="inner">
+          <div class="front"><img src="assets/img/mit.jpg" alt="Sean standing in front of the MIT dome at dusk" loading="lazy"><figcaption>Killian Court, dusk</figcaption></div>
+          <div class="back"><p>Summer in Cambridge. The dome lights up right when the sky turns purple.</p></div>
+        </div>
+      </figure>
+      <div class="text">
+        <p class="mono kicker">Track 02 · About</p>
+        <h2>Hello, I'm Sean.</h2>
+        <p>I'm a student at <strong>The Harker School</strong> in the Bay Area. I like problems that take a while to crack, games that come down to the last possession, and long walks with a good playlist.</p>
+        <p class="type mono" id="typer" data-words="builder.|point guard.|night-walker.|lifelong learner."></p>
+        <p class="hint mono small">✎ tip: click a polaroid to flip it</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="court" class="sec court" data-station="jazz" data-label="96.3 · LATE-NIGHT JAZZ">
+    <div class="grid rev">
+      <div class="text">
+        <p class="mono kicker">Track 03 · On the Court</p>
+        <h2>No. 20</h2>
+        <p>Harker Eagles basketball. Early practices, squeaky sneakers, and learning that the best plays usually aren't your own shot.</p>
+        <div class="hoop-game">
+          <button id="shoot" class="btn mono">Take a free throw 🏀</button>
+          <p class="mono small">made: <b id="made">0</b> / <b id="tries">0</b></p>
+        </div>
+      </div>
+      <figure class="polaroid" style="--r:3deg">
+        <div class="inner">
+          <div class="front"><img src="assets/img/court.png" alt="Sean in a Harker #20 basketball jersey holding a ball" loading="lazy"><figcaption>#20, Harker</figcaption></div>
+          <div class="back"><p>Media day. Trying very hard to look serious.</p></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section id="road" class="sec road" data-station="rain" data-label="100.7 · RAIN ON GLASS">
+    <div class="grid">
+      <figure class="polaroid small-photo" style="--r:-2deg">
+        <div class="inner">
+          <div class="front"><img src="assets/img/harvard.png" alt="Sean beside the John Harvard statue" loading="lazy"><figcaption>Harvard Yard</figcaption></div>
+          <div class="back"><p>Rubbing the shoe is for tourists. (I may have rubbed the shoe.)</p></div>
+        </div>
+      </figure>
+      <div class="text">
+        <p class="mono kicker">Track 04 · On the Road</p>
+        <h2>Where I'm headed.</h2>
+        <ul class="ticket mono">
+          <li><span>FROM</span> Bay Area, CA</li>
+          <li><span>VIA</span> Boston · Cambridge</li>
+          <li><span>TO</span> wherever the questions get better</li>
+        </ul>
+        <p>Visiting campuses made the future feel real. I'm interested in how things work — and in building things that make them work better.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="moments" class="sec moments" data-station="summer" data-label="104.5 · SUMMER FM">
+    <p class="mono kicker center">Track 05 · Moments</p>
+    <h2 class="center">The B-sides.</h2>
+    <p class="center hint mono small">drag them around · click to flip</p>
+    <div class="table" id="table">
+      <figure class="polaroid drag" style="--r:-6deg;left:8%;top:10%">
+        <div class="inner">
+          <div class="front"><img src="assets/img/carnival.jpg" alt="Sean and a friend in giant green sunglasses at a carnival" loading="lazy"><figcaption>Big glasses, bigger energy</figcaption></div>
+          <div class="back"><p>School carnival. Highly recommend the sunglasses.</p></div>
+        </div>
+      </figure>
+      <figure class="polaroid drag" style="--r:5deg;left:55%;top:4%">
+        <div class="inner">
+          <div class="front"><img src="assets/img/grad.png" alt="Sean in a white shirt and tie wearing a purple lei at graduation" loading="lazy"><figcaption>Graduation walk</figcaption></div>
+          <div class="back"><p>One chapter closes, a lei goes on.</p></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section id="signoff" class="sec signoff" data-station="vinyl" data-label="108.0 · SIGN-OFF">
+    <p class="mono kicker center">Track 06 · Sign-off</p>
+    <h2 class="center">Let's talk.</h2>
+    <div class="links">
+      <a class="btn mono" href="https://www.linkedin.com/in/sean-zhang-97093738a/" target="_blank" rel="noopener">LinkedIn ↗</a>
+      <a class="btn mono" href="mailto:hello@example.com">Email ✉</a>
+    </div>
+    <p class="mono small center fine">© <span id="yr"></span> Sean Zhang · recorded live on GitHub Pages · thanks for listening</p>
+  </section>
+</main>
+
+<div class="ball" id="ball">🏀</div>
+<script src="script.js"></script>
+</body>
+</html>
