@@ -163,6 +163,7 @@
     document.body.appendChild(s); setTimeout(() => s.remove(), 950);
   }
   function burst(x, y, n = 24) { for (let i = 0; i < n; i++) spark(x, y, 260); }
+  window.szBurst = burst; window.szSay = say;
   let lastSpark = 0;
   if (!reduced) addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' || e.timeStamp - lastSpark < 55) return;
