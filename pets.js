@@ -57,11 +57,14 @@
   }
 
   /* ---------- views ---------- */
+  let lastPetId = null;
   function renderFriend() {
     const p = byId[S.active];
-    friend.hidden = !p;
-    if (p) { friend.textContent = p.e; friend.title = p.n; friend.className = 'pet-friend tier-' + TIERS[p.t].id; }
+    friend.hidden = true; // the roaming pet (roam.js) replaces the inline friend
+    window.szActivePet = p || null;
+    if ((p ? p.id : null) !== lastPetId) { lastPetId = p ? p.id : null; dispatchEvent(new CustomEvent('szpet', { detail: p || null })); }
   }
+
   function renderCount() { $('#petCount').textContent = Object.keys(S.owned).length + '/' + PETS.length; }
   function renderBook() {
     const odds = TIERS.map(t => `${t.name} ${t.w}%`).join(' · ');
