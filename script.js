@@ -125,34 +125,83 @@ function initAudio() {
     });
   });
 
-  // Deep space: slow detuned drone with filter sweeps + sparse bell pings through an echo
-  stations.space = makeStation((st, out) => {
-    const dly = ctx.createDelay(1.5); dly.delayTime.value = .55;
-    const fb = ctx.createGain(); fb.gain.value = .45; dly.connect(fb).connect(dly);
-    const dg = ctx.createGain(); dg.gain.value = .5; out.connect(dly); dly.connect(dg).connect(out);
-    const wet = ctx.createGain(); wet.gain.value = .8; out.connect(wet).connect(verb);
-    [55, 82.4, 110, 164.8].forEach((f, i) => {
-      const o = ctx.createOscillator(); o.type = i % 2 ? 'sawtooth' : 'sine'; o.frequency.value = f; o.detune.value = (i - 1.5) * 7;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 450;
-      const lfo = ctx.createOscillator(); lfo.frequency.value = .04 + i * .03;
-      const lg = ctx.createGain(); lg.gain.value = 300; lfo.connect(lg).connect(lp.frequency);
-      const g = ctx.createGain(); g.gain.value = .05;
-      o.connect(lp).connect(g).connect(out); o.start(); lfo.start();
+  // ===== DEEP SPACE (starship) — three ambient "sectors" =====
+  const spaceFx = out => { // long echo + big reverb
+    const dly = ctx.createDelay(2); dly.delayTime.value = .7;
+    const fb = ctx.createGain(); fb.gain.value = .5; dly.connect(fb).connect(dly);
+    const dg = ctx.createGain(); dg.gain.value = .45; out.connect(dly); dly.connect(dg).connect(out);
+    const wet = ctx.createGain(); wet.gain.value = .9; out.connect(wet).connect(verb);
+  };
+  const engineHum = (out, vol, cutoff) => { // low engine rumble with slow throb
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cutoff;
+    const g = ctx.createGain(); g.gain.value = vol;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = .11;
+    const lg = ctx.createGain(); lg.gain.value = vol * .35; lfo.connect(lg).connect(g.gain); lfo.start();
+    loopNoise(lp); lp.connect(g).connect(out);
+    const sub = ctx.createOscillator(); sub.frequency.value = 41;
+    const sg = ctx.createGain(); sg.gain.value = .1; sub.connect(sg).connect(out); sub.start();
+  };
+  const makePad = (out, { type, cutoff, vol, chords, every, oct = 0 }) => { // slowly gliding chord pad
+    const n = chords[0].length;
+    const voices = chords[0].map((m, i) => {
+      const o = ctx.createOscillator(); o.type = i % 2 ? type : 'sine';
+      o.frequency.value = mtof(m + oct); o.detune.value = (i - n / 2) * 5; o.start(); return o;
     });
-    const pent = [69, 72, 74, 76, 79, 81, 84];
-    scheduler(st, 1.4, t => {
-      if (Math.random() < .6) tone(out, mtof(pent[Math.floor(Math.random() * pent.length)]), t, 4, { vol: .07, attack: .04 });
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cutoff; lp.Q.value = .6;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = .05;
+    const lg = ctx.createGain(); lg.gain.value = cutoff * .5; lfo.connect(lg).connect(lp.frequency); lfo.start();
+    const g = ctx.createGain(); g.gain.value = vol;
+    voices.forEach(o => o.connect(lp)); lp.connect(g).connect(out);
+    return st => scheduler(st, every, (t, i) => {
+      const ch = chords[i % chords.length];
+      voices.forEach((o, k) => o.frequency.setTargetAtTime(mtof(ch[k] + oct), t, 2.5));
     });
+  };
+  const breath = (out, freq, vol) => { // slow "solar wind"
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = .5;
+    const g = ctx.createGain(); g.gain.value = vol;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = .07;
+    const lg = ctx.createGain(); lg.gain.value = vol * .8; lfo.connect(lg).connect(g.gain); lfo.start();
+    loopNoise(bp); bp.connect(g).connect(out);
+  };
+
+  // deep: launch bay / crew quarters / docking — warm rumble + dark pad
+  stations.deep = makeStation((st, out) => {
+    spaceFx(out); engineHum(out, 1.2, 120); breath(out, 700, .01);
+    makePad(out, { type: 'sawtooth', cutoff: 520, vol: .04, every: 12,
+      chords: [[38, 45, 50, 53, 57], [34, 41, 46, 50, 53], [36, 43, 48, 52, 55], [31, 38, 43, 46, 50]] })(st);
+  });
+  // nebula: honors / ParagonX / research — airy shimmering pad + distant bell tones
+  stations.nebula = makeStation((st, out) => {
+    spaceFx(out); engineHum(out, .7, 90); breath(out, 2500, .012);
+    makePad(out, { type: 'triangle', cutoff: 1400, vol: .03, every: 9, oct: 12,
+      chords: [[50, 57, 62, 65, 69], [46, 53, 58, 62, 65], [48, 55, 60, 64, 67], [43, 50, 55, 58, 62]] })(st);
+    const pent = [74, 77, 79, 81, 84, 86, 89];
+    scheduler(st, .9, t => { if (Math.random() < .5) tone(out, mtof(pent[Math.floor(Math.random() * pent.length)]), t, 5, { vol: .05, attack: .3 }); });
+  });
+  // void: gravity court / home planet — sub drone, slow sonar pings, cold wind
+  stations.void = makeStation((st, out) => {
+    spaceFx(out); engineHum(out, 1.6, 70); breath(out, 400, .02);
+    makePad(out, { type: 'sine', cutoff: 300, vol: .09, every: 14,
+      chords: [[26, 33, 38], [24, 31, 36], [22, 29, 34], [21, 28, 33]] })(st);
+    scheduler(st, 6.5, t => tone(out, 1250, t, 2.5, { vol: .045, attack: .005 }));
   });
 }
 
 
-function tuneStatic() { // short radio-tuning burst between stations
+function tuneStatic() { // radio static between stations (retro) / slow engine whoosh between sectors (space)
   if (!soundOn) return;
-  const s = ctx.createBufferSource(); s.buffer = noiseBuffer(.4);
-  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(800, ctx.currentTime);
-  f.frequency.exponentialRampToValueAtTime(4000, ctx.currentTime + .35);
-  const g = ctx.createGain(); g.gain.setValueAtTime(.12, ctx.currentTime); g.gain.linearRampToValueAtTime(0, ctx.currentTime + .4);
+  const t = ctx.currentTime, space = isSpace();
+  const s = ctx.createBufferSource(); s.buffer = noiseBuffer(space ? 2.2 : .4);
+  const f = ctx.createBiquadFilter(), g = ctx.createGain();
+  if (space) {
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(120, t); f.frequency.exponentialRampToValueAtTime(1400, t + 1); f.frequency.exponentialRampToValueAtTime(100, t + 2.1);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.28, t + 1); g.gain.linearRampToValueAtTime(0, t + 2.1);
+  } else {
+    f.type = 'bandpass'; f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(4000, t + .35);
+    g.gain.setValueAtTime(.12, t); g.gain.linearRampToValueAtTime(0, t + .4);
+  }
   s.connect(f).connect(g).connect(master); s.start();
 }
 
@@ -192,8 +241,10 @@ $('#mute').onclick = () => {
 const secs = $$('.sec');
 let lastSec = null;
 const isSpace = () => document.documentElement.dataset.theme === "space";
-function stationFor(sec) { return isSpace() ? "space" : sec.dataset.station; }
-function labelFor(sec) { return isSpace() ? "🛰 " + sec.dataset.label.split("·")[0] + "· DEEP SPACE RADIO" : sec.dataset.label; }
+const SPACE_BAND = { intro: "deep", about: "deep", honors: "nebula", paragonx: "nebula", research: "nebula", court: "void", sanjose: "void", signoff: "deep" };
+const SECTOR_NAME = { intro: "LAUNCH BAY", about: "CREW QUARTERS", honors: "TROPHY VAULT", paragonx: "PARAGONX STATION", research: "RESEARCH LAB", court: "GRAVITY COURT", sanjose: "HOME PLANET · SAN JOSE", signoff: "DOCKING BAY" };
+function stationFor(sec) { return isSpace() ? (SPACE_BAND[sec.id] || "deep") : sec.dataset.station; }
+function labelFor(sec) { return isSpace() ? "🛰 SECTOR " + (secs.indexOf(sec) + 1) + " · " + SECTOR_NAME[sec.id] : sec.dataset.label; }
 function sectionStation() { return lastSec ? stationFor(lastSec) : undefined; }
 function onScroll(force) {
   const max = document.documentElement.scrollHeight - innerHeight;

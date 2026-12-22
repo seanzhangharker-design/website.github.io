@@ -14,16 +14,34 @@
   const toggle = $('#themeToggle');
   const isSpaceNow = () => root.dataset.theme === 'space';
 
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+  function swapWording(space) {
+    $$('[data-sp]').forEach(el => {
+      if (el.dataset.rt === undefined) el.dataset.rt = el.innerHTML;
+      el.innerHTML = space ? el.dataset.sp : el.dataset.rt;
+    });
+    $$('.kicker').forEach(el => {
+      if (el.dataset.rt === undefined) el.dataset.rt = el.textContent;
+      el.textContent = space ? el.dataset.rt.replace(/Side A · Track (\d+)/, 'Mission log $1').replace(/Track (\d+)/, 'Mission log $1') : el.dataset.rt;
+    });
+    $$('.dial-track span[data-go]').forEach((el, i) => {
+      if (el.dataset.rt === undefined) el.dataset.rt = el.textContent;
+      el.textContent = space ? ROMAN[i] : el.dataset.rt;
+    });
+  }
+
   function afterThemeChange() {
     const space = isSpaceNow();
     toggle.setAttribute('aria-checked', space);
     try { localStorage.setItem('sz-theme', space ? 'space' : 'retro'); } catch (e) {}
     $('#ball').textContent = space ? '☄️' : '🏀';
-    document.title = space ? 'Sean Zhang — Deep Space Radio · San Jose' : 'Sean Zhang — Now Broadcasting from San Jose';
+    document.title = space ? 'Sean Zhang — Starship · Departing San Jose' : 'Sean Zhang — Now Broadcasting from San Jose';
+    swapWording(space);
     space ? startStars() : stopStars();
     if (lastSec) $('#nowPlaying').textContent = labelFor(lastSec);
     if (typeof ctx !== 'undefined' && ctx && soundOn && lastSec) { current = null; play(stationFor(lastSec)); }
   }
+
 
   function setTheme(t, x, y) {
     const apply = () => {
@@ -52,32 +70,44 @@
     const n = Math.min(380, Math.round(W * H / 5500));
     stars = Array.from({ length: n }, () => {
       const r = Math.random();
-      return { x: Math.random() * W, y: Math.random() * H, z: Math.random() * .9 + .1, p: Math.random() * 6.28, col: r < .12 ? '#ffd166' : r < .3 ? '#38e8ff' : r < .38 ? '#ff4fd8' : '#ffffff' };
+      return { x: Math.random() * W, y: Math.random() * H, z: Math.random() * .9 + .1, p: Math.random() * 6.28, col: r < .12 ? '#aab8ff' : r < .3 ? '#6f8cff' : r < .38 ? '#7a5cff' : '#ffffff' };
     });
   }
+  let lastY = 0, vel = 0, drift = 0;
+  const hudVel = $('#hudVel'), hudDist = $('#hudDist'), hudBar = $('#hudBar');
   function drawStars(t) {
     c.clearRect(0, 0, W, H);
-    const sy = scrollY;
+    const sy = scrollY, dy = sy - lastY; lastY = sy;
+    vel += (dy - vel) * .12;           // smoothed scroll velocity
+    drift += .25;                      // constant cruise speed
+    const streak = Math.min(90, Math.abs(vel) * 2.2), dir = vel >= 0 ? 1 : -1;
     for (const s of stars) {
-      const x = ((s.x + mx * s.z * 18) % W + W) % W, y = ((s.y - sy * s.z * .3 + my * s.z * 10) % H + H) % H;
+      const x = ((s.x + mx * s.z * 18) % W + W) % W, y = ((s.y - sy * s.z * .3 + drift * s.z + my * s.z * 10) % H + H) % H;
       c.globalAlpha = .35 + .65 * (.5 + .5 * Math.sin(t / 650 + s.p));
-      c.fillStyle = s.col; const r = s.z * 2.2; c.fillRect(x, y, r, r);
+      c.fillStyle = c.strokeStyle = s.col;
+      if (streak > 3) { c.lineWidth = s.z * 1.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + dir * streak * s.z); c.stroke(); }
+      else { const r = s.z * 2.2; c.fillRect(x, y, r, r); }
     }
     c.globalAlpha = 1;
     if (!reduced && t > nextShot) {
-      nextShot = t + 2500 + Math.random() * 4500;
+      nextShot = t + 4000 + Math.random() * 6000;
       shooters.push({ x: Math.random() * W * .8 + W * .2, y: Math.random() * H * .4, vx: -9 - Math.random() * 5, vy: 4 + Math.random() * 3, life: 1 });
     }
     shooters = shooters.filter(s => s.life > 0);
     for (const s of shooters) {
       const g = c.createLinearGradient(s.x, s.y, s.x - s.vx * 9, s.y - s.vy * 9);
-      g.addColorStop(0, `rgba(255,255,255,${s.life})`); g.addColorStop(1, 'rgba(56,232,255,0)');
-      c.strokeStyle = g; c.lineWidth = 2; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - s.vx * 9, s.y - s.vy * 9); c.stroke();
+      g.addColorStop(0, `rgba(201,211,245,${s.life * .8})`); g.addColorStop(1, 'rgba(111,140,255,0)');
+      c.strokeStyle = g; c.lineWidth = 1.6; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - s.vx * 9, s.y - s.vy * 9); c.stroke();
       s.x += s.vx; s.y += s.vy; s.life -= .018;
     }
+    // HUD
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight), p = Math.min(1, sy / max);
+    hudVel.textContent = Math.round(7 + Math.abs(vel) * 180).toLocaleString();
+    hudDist.textContent = (p * 42.7).toFixed(2);
+    hudBar.style.width = (p * 100) + '%';
   }
   function loop(t) { drawStars(t); raf = requestAnimationFrame(loop); }
-  function startStars() { sizeStars(); cancelAnimationFrame(raf); reduced ? drawStars(0) : (raf = requestAnimationFrame(loop)); }
+  function startStars() { lastY = scrollY; vel = 0; sizeStars(); cancelAnimationFrame(raf); reduced ? drawStars(0) : (raf = requestAnimationFrame(loop)); }
   function stopStars() { cancelAnimationFrame(raf); }
   addEventListener('resize', () => isSpaceNow() && startStars());
   addEventListener('pointermove', e => { mx = (e.clientX / innerWidth - .5); my = (e.clientY / innerHeight - .5); }, { passive: true });

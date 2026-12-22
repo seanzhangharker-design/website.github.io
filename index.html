@@ -10,10 +10,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="space.css">
 <script>try{var t=localStorage.getItem('sz-theme');if(t==='space')document.documentElement.dataset.theme='space';}catch(e){}</script>
 </head>
 <body>
 <canvas id="stars" aria-hidden="true"></canvas>
+<div class="cockpit space-only" aria-hidden="true"></div>
+<div class="hud mono space-only" id="hud" aria-hidden="true"><div><span>VELOCITY</span><b id="hudVel">0</b> km/s</div><div><span>DISTANCE</span><b id="hudDist">0.00</b> AU</div><div><span>HULL</span><b>100%</b></div><div class="hud-bar"><i id="hudBar"></i></div></div>
 <div class="grain"></div>
 <div class="tape-progress" aria-hidden="true"><div id="tapeFill"></div></div>
 
@@ -47,10 +50,10 @@
 <!-- Power-on overlay -->
 <div id="power" class="power">
   <div class="power-box">
-    <p class="mono small">SZ-408 · AM/FM RECEIVER · SAN JOSE, CA</p>
+    <p class="mono small" data-sp="SZ-408 · STARSHIP · DEPARTING SAN JOSE, CA">SZ-408 · AM/FM RECEIVER · SAN JOSE, CA</p>
     <button id="knob" class="knob" aria-label="Turn on the radio with sound"><span></span></button>
-    <p class="mono">turn the knob to tune in <em>(sound on)</em></p>
-    <button id="silent" class="link-btn mono small">or enter in silence →</button>
+    <p class="mono" data-sp="engage engines to begin <em>(sound on)</em>">turn the knob to tune in <em>(sound on)</em></p>
+    <button id="silent" class="link-btn mono small" data-sp="or drift in silence →">or enter in silence →</button>
   </div>
 </div>
 
@@ -72,7 +75,7 @@
       <div class="layer nebula space-only" data-speed="0.1"></div>
       <div class="layer planet space-only" data-speed="0.2" id="planet"><i class="ring"></i></div>
       <div class="layer moon space-only" data-speed="0.4"></div>
-      <svg class="layer rocket space-only" data-speed="-0.5" viewBox="0 0 60 120" aria-hidden="true"><g><path d="M30 4 C44 24 46 56 40 84 H20 C14 56 16 24 30 4Z" fill="#e8e6ff"/><circle cx="30" cy="42" r="7" fill="#38e8ff"/><path d="M20 70 L6 96 L20 88Z M40 70 L54 96 L40 88Z" fill="#ff4fd8"/><path class="flame" d="M24 86 Q30 124 36 86Z" fill="#ffd166"/></g></svg>
+      <svg class="layer rocket space-only" data-speed="-0.5" viewBox="0 0 80 160" aria-hidden="true"><g><path class="wing" d="M28 70 L6 118 L26 108Z M52 70 L74 118 L54 108Z"/><path class="hull" d="M40 4 L52 40 L56 110 L24 110 L28 40Z"/><path class="win" d="M34 34 Q40 24 46 34 L44 46 H36Z"/><rect class="eng" x="30" y="110" width="20" height="8"/><path class="flame" d="M32 118 Q40 156 48 118Z"/></g></svg>
       <svg class="layer hills far retro-only" data-speed="0.3" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 220 Q200 120 380 190 T760 160 T1100 120 T1440 180 V300 H0Z"/></svg>
       <svg class="layer hills near retro-only" data-speed="0.5" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 260 Q240 190 480 240 T960 220 T1440 250 V300 H0Z"/></svg>
       <svg class="layer palms retro-only" data-speed="0.7" viewBox="0 0 1440 400" preserveAspectRatio="xMidYMax slice">
@@ -84,8 +87,8 @@
     <div class="intro-text" data-speed="-0.2">
       <p class="mono kicker">Side A · Track 01 · San Jose, CA</p>
       <h1>Sean<br><span class="outline">Zhang</span></h1>
-      <p class="lede">Mathlete. Researcher. Hooper.<br>Broadcasting from San Jose — stay a while.</p>
-      <p class="mono scroll-hint">▼ scroll to change the station</p>
+      <p class="lede" data-sp="Mathlete. Researcher. Hooper.<br>Now cruising through the cosmos from San Jose.">Mathlete. Researcher. Hooper.<br>Broadcasting from San Jose — stay a while.</p>
+      <p class="mono scroll-hint" data-sp="▼ scroll to engage thrusters">▼ scroll to change the station</p>
     </div>
   </section>
 
@@ -252,7 +255,7 @@
       <a class="btn mono" href="mailto:seanzhangharker@gmail.com">Email ✉</a>
       <button class="btn mono" id="copyEmail">Copy email ⧉</button>
     </div>
-    <p class="mono small center fine">© <span id="yr"></span> Sean Zhang · recorded live in San Jose, CA · thanks for listening</p>
+    <p class="mono small center fine">© <span id="yr"></span> Sean Zhang · <span data-sp="transmitted from San Jose, CA · safe travels, space cowboy">recorded live in San Jose, CA · thanks for listening</span></p>
   </section>
 </main>
 
