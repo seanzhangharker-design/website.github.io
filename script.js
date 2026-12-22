@@ -4,6 +4,7 @@
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+let userVol = .8; // set by the volume slider
 $('#yr').textContent = new Date().getFullYear();
 
 /* ---------- AUDIO ENGINE ---------- */
@@ -51,7 +52,7 @@ function scheduler(st, interval, fn) {
 
 function initAudio() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
-  master = ctx.createGain(); master.gain.value = .8; master.connect(ctx.destination);
+  master = ctx.createGain(); master.gain.value = userVol; master.connect(ctx.destination);
   const verb = ctx.createConvolver();
   { // cheap reverb impulse
     const len = ctx.sampleRate * 2.5, b = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -123,7 +124,28 @@ function initAudio() {
       else tone(out, mtof(bass[Math.floor(i / 12) % 4] + 16), t, .15, { type: 'triangle', vol: .04 });
     });
   });
+
+  // Deep space: slow detuned drone with filter sweeps + sparse bell pings through an echo
+  stations.space = makeStation((st, out) => {
+    const dly = ctx.createDelay(1.5); dly.delayTime.value = .55;
+    const fb = ctx.createGain(); fb.gain.value = .45; dly.connect(fb).connect(dly);
+    const dg = ctx.createGain(); dg.gain.value = .5; out.connect(dly); dly.connect(dg).connect(out);
+    const wet = ctx.createGain(); wet.gain.value = .8; out.connect(wet).connect(verb);
+    [55, 82.4, 110, 164.8].forEach((f, i) => {
+      const o = ctx.createOscillator(); o.type = i % 2 ? 'sawtooth' : 'sine'; o.frequency.value = f; o.detune.value = (i - 1.5) * 7;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 450;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = .04 + i * .03;
+      const lg = ctx.createGain(); lg.gain.value = 300; lfo.connect(lg).connect(lp.frequency);
+      const g = ctx.createGain(); g.gain.value = .05;
+      o.connect(lp).connect(g).connect(out); o.start(); lfo.start();
+    });
+    const pent = [69, 72, 74, 76, 79, 81, 84];
+    scheduler(st, 1.4, t => {
+      if (Math.random() < .6) tone(out, mtof(pent[Math.floor(Math.random() * pent.length)]), t, 4, { vol: .07, attack: .04 });
+    });
+  });
 }
+
 
 function tuneStatic() { // short radio-tuning burst between stations
   if (!soundOn) return;
@@ -161,7 +183,7 @@ function updateMute() { $('#mute').textContent = soundOn ? '♪ ON' : '♪ OFF';
 $('#mute').onclick = () => {
   if (!ctx) initAudio();
   soundOn = !soundOn; ctx.resume();
-  master.gain.linearRampToValueAtTime(soundOn ? .8 : 0, ctx.currentTime + .4);
+  master.gain.linearRampToValueAtTime(soundOn ? userVol : 0, ctx.currentTime + .4);
   if (soundOn && current) { const c = current; current = null; play(sectionStation()); }
   updateMute();
 };
@@ -169,7 +191,10 @@ $('#mute').onclick = () => {
 /* ---------- SCROLL / DIAL ---------- */
 const secs = $$('.sec');
 let lastSec = null;
-function sectionStation() { return lastSec?.dataset.station; }
+const isSpace = () => document.documentElement.dataset.theme === "space";
+function stationFor(sec) { return isSpace() ? "space" : sec.dataset.station; }
+function labelFor(sec) { return isSpace() ? "🛰 " + sec.dataset.label.split("·")[0] + "· DEEP SPACE RADIO" : sec.dataset.label; }
+function sectionStation() { return lastSec ? stationFor(lastSec) : undefined; }
 function onScroll(force) {
   const max = document.documentElement.scrollHeight - innerHeight;
   const p = Math.min(1, scrollY / max);
@@ -178,8 +203,8 @@ function onScroll(force) {
   const sec = secs.find(s => { const r = s.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
   if (sec && (sec !== lastSec || force === true)) {
     lastSec = sec;
-    $('#nowPlaying').textContent = sec.dataset.label;
-    if (ctx && soundOn) play(sec.dataset.station);
+    $("#nowPlaying").textContent = labelFor(sec);
+    if (ctx && soundOn) play(stationFor(sec));
   }
 }
 addEventListener('scroll', () => onScroll(), { passive: true });

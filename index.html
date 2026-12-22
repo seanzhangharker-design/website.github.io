@@ -7,11 +7,42 @@
 <meta name="description" content="Sean Zhang — San Jose, CA. Math competitor, researcher, ParagonX founder, hooper.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme.css">
+<script>try{var t=localStorage.getItem('sz-theme');if(t==='space')document.documentElement.dataset.theme='space';}catch(e){}</script>
 </head>
 <body>
+<canvas id="stars" aria-hidden="true"></canvas>
 <div class="grain"></div>
 <div class="tape-progress" aria-hidden="true"><div id="tapeFill"></div></div>
+
+<!-- Top bar: theme switch · San Jose clock · volume · help -->
+<header class="topbar" id="topbar">
+  <button id="themeToggle" class="theme-toggle" role="switch" aria-checked="false" aria-label="Switch between retro and space theme">
+    <span class="tt-label mono tt-retro">☀ RETRO</span>
+    <span class="tt-track"><i class="tt-thumb"></i></span>
+    <span class="tt-label mono tt-space">SPACE ☾</span>
+  </button>
+  <div class="tb-right mono">
+    <span class="sjclock" id="sjclock" title="Current time in San Jose, CA">SJ --:--</span>
+    <label class="vol" title="Volume">🔊<input id="vol" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Volume"></label>
+    <button id="helpBtn" class="tb-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">⌨</button>
+  </div>
+</header>
+<div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+<div class="help" id="help" hidden>
+  <div class="help-card mono">
+    <h3>Shortcuts</h3>
+    <p><kbd>J</kbd> next station &nbsp; <kbd>K</kbd> previous station</p>
+    <p><kbd>T</kbd> retro ⇄ space &nbsp; <kbd>M</kbd> mute</p>
+    <p><kbd>H</kbd> back to top &nbsp; <kbd>?</kbd> this panel</p>
+    <p class="small">Secrets: type <kbd>sean</kbd> · click the sun/planet · try ↑↑↓↓←→←→BA</p>
+    <button class="btn mono" id="helpClose">Got it</button>
+  </div>
+</div>
+<button id="toTop" class="to-top mono" aria-label="Back to top" hidden>↑</button>
+
 
 <!-- Power-on overlay -->
 <div id="power" class="power">
@@ -37,10 +68,14 @@
   <!-- 01 INTRO with parallax San Jose skyline -->
   <section id="intro" class="sec intro" data-station="vinyl" data-label="88.1 · WARMING UP">
     <div class="scene" aria-hidden="true">
-      <div class="layer sun" data-speed="0.15"></div>
-      <svg class="layer hills far" data-speed="0.3" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 220 Q200 120 380 190 T760 160 T1100 120 T1440 180 V300 H0Z"/></svg>
-      <svg class="layer hills near" data-speed="0.5" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 260 Q240 190 480 240 T960 220 T1440 250 V300 H0Z"/></svg>
-      <svg class="layer palms" data-speed="0.7" viewBox="0 0 1440 400" preserveAspectRatio="xMidYMax slice">
+      <div class="layer sun retro-only" data-speed="0.15" id="sun"></div>
+      <div class="layer nebula space-only" data-speed="0.1"></div>
+      <div class="layer planet space-only" data-speed="0.2" id="planet"><i class="ring"></i></div>
+      <div class="layer moon space-only" data-speed="0.4"></div>
+      <svg class="layer rocket space-only" data-speed="-0.5" viewBox="0 0 60 120" aria-hidden="true"><g><path d="M30 4 C44 24 46 56 40 84 H20 C14 56 16 24 30 4Z" fill="#e8e6ff"/><circle cx="30" cy="42" r="7" fill="#38e8ff"/><path d="M20 70 L6 96 L20 88Z M40 70 L54 96 L40 88Z" fill="#ff4fd8"/><path class="flame" d="M24 86 Q30 124 36 86Z" fill="#ffd166"/></g></svg>
+      <svg class="layer hills far retro-only" data-speed="0.3" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 220 Q200 120 380 190 T760 160 T1100 120 T1440 180 V300 H0Z"/></svg>
+      <svg class="layer hills near retro-only" data-speed="0.5" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 260 Q240 190 480 240 T960 220 T1440 250 V300 H0Z"/></svg>
+      <svg class="layer palms retro-only" data-speed="0.7" viewBox="0 0 1440 400" preserveAspectRatio="xMidYMax slice">
         <g class="palm" transform="translate(120 0)"><path d="M40 400 Q46 260 60 150" stroke-width="10" fill="none"/><path d="M60 150 q-60 -10 -90 30 M60 150 q60 -20 95 20 M60 150 q-30 -50 -80 -50 M60 150 q30 -55 85 -45 M60 150 q5 -60 -10 -80"/></g>
         <g class="palm" transform="translate(1180 30) scale(.85)"><path d="M40 400 Q30 260 50 150" stroke-width="10" fill="none"/><path d="M50 150 q-60 -10 -90 30 M50 150 q60 -20 95 20 M50 150 q-30 -50 -80 -50 M50 150 q30 -55 85 -45 M50 150 q5 -60 -10 -80"/></g>
         <g class="palm" transform="translate(1290 90) scale(.6)"><path d="M40 400 Q46 260 60 150" stroke-width="10" fill="none"/><path d="M60 150 q-60 -10 -90 30 M60 150 q60 -20 95 20 M60 150 q-30 -50 -80 -50 M60 150 q30 -55 85 -45"/></g>
@@ -104,6 +139,10 @@
         <div class="front"><img src="assets/img/bmt.png" style="object-position:50% 70%" alt="Berkeley Math Tournament 2026 award winners on stage" loading="lazy"><figcaption>BMT 2026 · UC Berkeley</figcaption></div>
         <div class="back"><p>On stage at Berkeley with the top finishers. Worth every practice problem.</p></div>
       </div>
+    </figure>
+    <figure class="certificate" data-lightbox>
+      <img src="assets/img/bmt-certificate.png" alt="Berkeley Math Tournament 2026 certificate awarded to Sean Zhang, General Test" loading="lazy">
+      <figcaption class="mono small">Official certificate · BMT 2026 · click to enlarge</figcaption>
     </figure>
   </section>
 
@@ -211,6 +250,7 @@
     <div class="links">
       <a class="btn mono" href="https://www.linkedin.com/in/sean-zhang-97093738a/" target="_blank" rel="noopener">LinkedIn ↗</a>
       <a class="btn mono" href="mailto:seanzhangharker@gmail.com">Email ✉</a>
+      <button class="btn mono" id="copyEmail">Copy email ⧉</button>
     </div>
     <p class="mono small center fine">© <span id="yr"></span> Sean Zhang · recorded live in San Jose, CA · thanks for listening</p>
   </section>
@@ -219,5 +259,6 @@
 <div class="ball" id="ball">🏀</div>
 <script src="script.js"></script>
 <script src="scroll.js"></script>
+<script src="features.js"></script>
 </body>
 </html>
