@@ -22,13 +22,13 @@
 
   let pet = null, px = 0, py = 0, busy = false, moveId = 0, moveRaf = 0;
   let idleSince = performance.now(), state = 'idle', hinted = false, facing = -1;
-  let arenaEl = null; // non-null when Playground tab is active
+  let arenaEl = null, zoneMode = 'park';
 
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const C = () => ({ x: px + SZ / 2, y: py + SZ / 2 });
-  const live = () => typeof ctx !== 'undefined' && ctx && soundOn;
+  const sfxBus = () => typeof ensureSfx === 'function' ? ensureSfx() : null;
 
   function activeRect() {
     if (arenaEl) {
@@ -84,50 +84,110 @@
     }
   }
 
-  /* ---------- HABITAT MOVEMENT SOUNDS (Web Audio) ---------- */
+  /* ---------- REALISTIC HABITAT & ZONE MOVEMENT SOUNDS ---------- */
   let moveSfx = null;
+
+  function playSplashBurst(out) {
+    const t = ctx.currentTime;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuffer(.28);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1400 + Math.random() * 500, t);
+    bp.frequency.exponentialRampToValueAtTime(520, t + .22);
+    bp.Q.value = 1.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.linearRampToValueAtTime(.22, t + .02);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .24);
+    s.connect(bp).connect(g).connect(out); s.start(t); s.stop(t + .26);
+    // bubbly gloop
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(340 + Math.random() * 140, t);
+    o.frequency.exponentialRampToValueAtTime(760 + Math.random() * 240, t + .09);
+    og.gain.setValueAtTime(.0001, t); og.gain.linearRampToValueAtTime(.06, t + .015); og.gain.exponentialRampToValueAtTime(.0001, t + .1);
+    o.connect(og).connect(out); o.start(t); o.stop(t + .12);
+  }
+
+  function playWingFlap(out) {
+    const t = ctx.currentTime;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuffer(.24);
+    const lp = ctx.createBiquadFilter(); lp.type = 'bandpass';
+    lp.frequency.setValueAtTime(240, t);
+    lp.frequency.exponentialRampToValueAtTime(680, t + .09);
+    lp.frequency.exponentialRampToValueAtTime(190, t + .22);
+    lp.Q.value = .9;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.linearRampToValueAtTime(.24, t + .07);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .23);
+    s.connect(lp).connect(g).connect(out); s.start(t); s.stop(t + .24);
+  }
+
+  function playFootstep(out, sandy, step) {
+    const t = ctx.currentTime;
+    if (pet?.id === 'slime' && !sandy) {
+      // Soft jelly bounce squish
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(210 + (step % 2) * 35, t);
+      o.frequency.exponentialRampToValueAtTime(390 + (step % 2) * 45, t + .08);
+      o.frequency.exponentialRampToValueAtTime(240, t + .16);
+      g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.09, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + .17);
+      o.connect(g).connect(out); o.start(t); o.stop(t + .18);
+      return;
+    }
+    // Soft paw thud
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(135 + (step % 2) * 18, t);
+    o.frequency.exponentialRampToValueAtTime(52, t + .065);
+    og.gain.setValueAtTime(.0001, t); og.gain.linearRampToValueAtTime(sandy ? .08 : .13, t + .006); og.gain.exponentialRampToValueAtTime(.0001, t + .075);
+    o.connect(og).connect(out); o.start(t); o.stop(t + .085);
+    // Crisp tap or sandy rustle
+    const s = ctx.createBufferSource(); s.buffer = noiseBuffer(sandy ? .14 : .05);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.value = sandy ? 2400 : 1450; bp.Q.value = sandy ? .7 : 1.5;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(.0001, t);
+    ng.gain.linearRampToValueAtTime(sandy ? .12 : .07, t + .008);
+    ng.gain.exponentialRampToValueAtTime(.0001, t + (sandy ? .12 : .045));
+    s.connect(bp).connect(ng).connect(out); s.start(t); s.stop(t + (sandy ? .13 : .05));
+  }
+
   function startMoveSound(hab) {
     stopMoveSound();
-    if (!live()) return;
+    const bus = sfxBus();
+    if (!bus) return;
     const now = ctx.currentTime;
     const out = ctx.createGain();
-    out.gain.setValueAtTime(0.0001, now);
-    out.connect(master);
+    out.gain.setValueAtTime(1, now);
+    out.connect(bus);
 
-    if (hab === 'sea') {
+    const mode = arenaEl && zoneMode === 'aquarium' ? 'sea' : (arenaEl && zoneMode === 'sandbox' ? 'sand' : hab);
+
+    if (mode === 'sea') {
+      // Flowing river murmur + rhythmic splashes
       const src = ctx.createBufferSource(); src.buffer = noiseBuffer(2); src.loop = true;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 680; bp.Q.value = 1.4;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 720; bp.Q.value = 1.3;
       const lfo = ctx.createOscillator(); lfo.frequency.value = 2.6;
-      const lg = ctx.createGain(); lg.gain.value = 260; lfo.connect(lg).connect(bp.frequency);
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
-      src.connect(bp).connect(lp).connect(out);
+      const lg = ctx.createGain(); lg.gain.value = 240; lfo.connect(lg).connect(bp.frequency);
+      const sg = ctx.createGain(); sg.gain.setValueAtTime(.0001, now); sg.gain.linearRampToValueAtTime(.14, now + .18);
+      src.connect(bp).connect(sg).connect(out);
       src.start(now); lfo.start(now);
-      out.gain.linearRampToValueAtTime(.22, now + .22);
-      const plip = setInterval(() => {
-        if (!live()) return;
-        if (Math.random() < .55) tone(out, 700 + Math.random() * 900, ctx.currentTime, .07, { type: 'sine', vol: .06, attack: .005 });
-      }, 170);
-      moveSfx = { out, stop() { clearInterval(plip); try { src.stop(ctx.currentTime + .28); lfo.stop(ctx.currentTime + .28); } catch (e) {} } };
-    } else if (hab === 'sky') {
-      const src = ctx.createBufferSource(); src.buffer = noiseBuffer(2); src.loop = true;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 440; bp.Q.value = .9;
-      const lfo = ctx.createOscillator(); lfo.frequency.value = 3.6;
-      const lg = ctx.createGain(); lg.gain.value = .07;
-      const env = ctx.createGain(); env.gain.value = .11;
-      lfo.connect(lg).connect(env.gain);
-      src.connect(bp).connect(env).connect(out);
-      src.start(now); lfo.start(now);
-      out.gain.linearRampToValueAtTime(.85, now + .25);
-      moveSfx = { out, stop() { try { src.stop(ctx.currentTime + .28); lfo.stop(ctx.currentTime + .28); } catch (e) {} } };
+      playSplashBurst(out);
+      const iv = setInterval(() => { if (sfxBus()) playSplashBurst(out); }, 290);
+      moveSfx = { out, stop() { clearInterval(iv); try { src.stop(ctx.currentTime + .24); lfo.stop(ctx.currentTime + .24); } catch (e) {} } };
+    } else if (mode === 'sky') {
+      // Rhythmic wing flaps + soft air glide
+      playWingFlap(out);
+      const iv = setInterval(() => { if (sfxBus()) playWingFlap(out); }, 255);
+      moveSfx = { out, stop() { clearInterval(iv); } };
     } else {
-      out.gain.setValueAtTime(1, now);
+      // Crisp paw footsteps (or sandy rustle footsteps in Sandbox!)
+      const sandy = mode === 'sand';
       let step = 0;
-      const iv = setInterval(() => {
-        if (!live()) return;
-        const f = pet?.id === 'slime' ? 240 + (step % 2) * 70 : 140 + (step % 2) * 35;
-        tone(out, f, ctx.currentTime, .055, { type: pet?.id === 'slime' ? 'sine' : 'triangle', vol: .055, attack: .004 });
-        step++;
-      }, pet?.id === 'slime' ? 250 : 145);
+      playFootstep(out, sandy, step++);
+      const iv = setInterval(() => { if (sfxBus()) playFootstep(out, sandy, step++); }, pet?.id === 'slime' && !sandy ? 240 : 145);
       moveSfx = { out, stop() { clearInterval(iv); } };
     }
   }
@@ -203,6 +263,16 @@
     );
   }
 
+  function spawnSandPrint(x, y) {
+    spawnTrail(
+      `<svg viewBox="0 0 28 16" width="28" height="16">
+         <circle cx="9" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".65"/>
+         <circle cx="18" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".55"/>
+       </svg>`,
+      x, y, 28, 16, { dur: 1100, cls: 'dust' }
+    );
+  }
+
   function fx(ch, x, y, { dx = 0, dy = -60, rot = 0, dur = 950, size = 18, scale = 1 } = {}) {
     const s = document.createElement('span');
     s.className = 'rp-fx'; s.textContent = ch; s.style.left = x + 'px'; s.style.top = y + 'px'; s.style.fontSize = size + 'px';
@@ -239,7 +309,8 @@
     face(dx);
     wake();
     setState('moving');
-    const hab = pet.h;
+    const hab = arenaEl && zoneMode === 'aquarium' ? 'sea' : (arenaEl && zoneMode === 'sandbox' ? 'land' : pet.h);
+    const inSand = arenaEl && zoneMode === 'sandbox';
 
     if (reduced) {
       px = tx; py = ty; place(); setState('idle');
@@ -251,7 +322,7 @@
     const t0 = performance.now();
     let lastTrail = 0;
     const angDeg = Math.atan2(dy, dx) * 180 / Math.PI;
-    startMoveSound(hab);
+    startMoveSound(pet.h);
 
     return new Promise(res => {
       function step(now) {
@@ -287,7 +358,8 @@
           setTilt(phase * 10, facing * 12, -facing * phase * 5);
           if (now - lastTrail > 130 && u < .92) {
             lastTrail = now;
-            spawnDust(x + SZ / 2 - facing * 24, y + SZ * .84, facing);
+            if (inSand) spawnSandPrint(x + SZ / 2 - facing * 18, y + SZ * .84);
+            else spawnDust(x + SZ / 2 - facing * 24, y + SZ * .84, facing);
           }
         }
 
@@ -351,7 +423,8 @@
   function poke() {
     stopMove(); wake();
     tAnim([{ transform: 'scale(1)' }, { transform: 'scale(1.16,.86)', offset: .3 }, { transform: 'translateY(-20px) scale(.95,1.1)', offset: .6 }, { transform: 'none' }], { duration: 420 });
-    if (live()) tone(master, 620, ctx.currentTime, .18, { type: 'sine', vol: .05 });
+    const bus = sfxBus();
+    if (bus) tone(bus, 620, ctx.currentTime, .18, { type: 'sine', vol: .05 });
     fxAt('♡', 0, -SZ * .42, { dy: -40, size: 16, dur: 850 });
     if (window.SZ_PETS) {
       window.SZ_PETS.addXp(5, 'pet');
@@ -525,9 +598,10 @@
   };
 
   function trickSfx() {
-    if (!live()) return;
+    const bus = sfxBus();
+    if (!bus) return;
     const t = ctx.currentTime, base = 60 + ([...pet.id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 9);
-    [0, 4, 7, 12].forEach((n, i) => tone(master, mtof(base + n), t + i * .07, .35, { type: 'triangle', vol: .05 }));
+    [0, 4, 7, 12].forEach((n, i) => tone(bus, mtof(base + n), t + i * .07, .35, { type: 'triangle', vol: .05 }));
   }
 
   async function runTrick() {
@@ -559,7 +633,8 @@
     busy = true;
     await travel(padX - SZ / 2, padY - SZ / 2, { speed: 1.35 });
     setState('trick');
-    if (live()) { tone(master, 340, ctx.currentTime, .18, { vol: .07 }); tone(master, 680, ctx.currentTime + .08, .25, { vol: .06 }); }
+    const bus = sfxBus();
+    if (bus) { tone(bus, 340, ctx.currentTime, .18, { vol: .07 }); tone(bus, 680, ctx.currentTime + .08, .25, { vol: .06 }); }
     if (!reduced) {
       await tAnim([
         { transform: 'scale(1.3,.7) translateY(10px)' },
@@ -578,9 +653,10 @@
     busy = true;
     await travel(foodX - SZ / 2, foodY - SZ / 2, { speed: 1.35 });
     setState('trick');
-    if (live()) {
-      tone(master, 520, ctx.currentTime, .08, { type: 'triangle', vol: .06 });
-      tone(master, 660, ctx.currentTime + .12, .1, { type: 'triangle', vol: .06 });
+    const bus = sfxBus();
+    if (bus) {
+      tone(bus, 520, ctx.currentTime, .08, { type: 'triangle', vol: .06 });
+      tone(bus, 660, ctx.currentTime + .12, .1, { type: 'triangle', vol: .06 });
     }
     if (!reduced) {
       await tAnim([
@@ -595,6 +671,24 @@
     idleSince = performance.now(); setState('idle'); busy = false;
     return true;
   }
+
+  async function doDig(x, y, xpLabel) {
+    if (!pet || busy) return false;
+    busy = true;
+    await travel(x - SZ / 2, y - SZ / 2, { speed: 1.3 });
+    setState('trick');
+    const bus = sfxBus();
+    for (let i = 0; i < 3; i++) {
+      if (bus) playFootstep(bus, true, i);
+      spawnSandPrint(x + rand(-22, 22), y + 20);
+      await tAnim([{ transform: 'rotate(0)' }, { transform: 'rotate(-16deg) translateY(6px)' }, { transform: 'rotate(12deg) translateY(-4px)' }, { transform: 'none' }], { duration: 220 });
+    }
+    fxAt(xpLabel, 0, -SZ * .48, { dy: -46, size: 13, dur: 1200 });
+    idleSince = performance.now(); setState('idle'); busy = false;
+    return true;
+  }
+
+  function setZone(z) { zoneMode = z || 'park'; }
 
   async function runSequence(fn) {
     if (!pet || busy) return false;
@@ -661,13 +755,16 @@
 
   window.SZ_ROAM = {
     setArena,
+    setZone,
     travel,
     doJumpPad,
     doEat,
+    doDig,
     doTrick: runTrick,
     runSequence,
     isBusy: () => busy,
     fxAt,
+    playSplash: () => { const b = sfxBus(); if (b) playSplashBurst(b); },
   };
 
   if (window.szActivePet) setPet(window.szActivePet);

@@ -39,17 +39,17 @@
   const displayQuote = p => (p && getStage(p.id).evolved ? p.eq : p?.q || '');
 
   /* ---------- sound ---------- */
-  const live = () => typeof ctx !== 'undefined' && ctx && soundOn;
-  const tick = () => live() && tone(master, 460 + Math.random() * 420, ctx.currentTime, .03, { type: 'sine', vol: .02 });
+  const bus = () => typeof ensureSfx === 'function' ? ensureSfx() : null;
+  const tick = () => { const b = bus(); if (b) tone(b, 460 + Math.random() * 420, ctx.currentTime, .03, { type: 'sine', vol: .02 }); };
   function chime(tier) {
-    if (!live()) return;
+    const b = bus(); if (!b) return;
     const notes = [69, 72, 76, 81, 84, 88], t = ctx.currentTime;
-    for (let i = 0; i < tier + 2; i++) tone(master, mtof(notes[i]), t + i * .085, .45, { type: 'triangle', vol: .06 });
+    for (let i = 0; i < tier + 2; i++) tone(b, mtof(notes[i]), t + i * .085, .45, { type: 'triangle', vol: .06 });
   }
   function evolveChime() {
-    if (!live()) return;
+    const b = bus(); if (!b) return;
     const notes = [60, 64, 67, 72, 76, 79, 84, 88], t = ctx.currentTime;
-    notes.forEach((n, i) => tone(master, mtof(n), t + i * .09, .75, { type: 'triangle', vol: .08, attack: .02 }));
+    notes.forEach((n, i) => tone(b, mtof(n), t + i * .09, .75, { type: 'triangle', vol: .08, attack: .02 }));
   }
 
   /* ---------- markup ---------- */

@@ -57,11 +57,18 @@ function flipTheme(e) {
 }
 themeToggle.addEventListener('click', flipTheme);
 
-/* ---------- AMBIENT AUDIO ENGINE ---------- */
-let ctx, master, soundOn = false;
+/* ---------- AMBIENT & SFX AUDIO ENGINE ---------- */
+let ctx, master, sfxMaster, soundOn = false, sfxMuted = false;
 const stations = {};
 let current = null;
 const USER_VOL = .65;
+
+function ensureSfx() {
+  if (sfxMuted) return null;
+  if (!ctx) initAudio();
+  if (ctx.state === 'suspended') ctx.resume();
+  return sfxMaster;
+}
 
 function noiseBuffer(sec = 2) {
   const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate);
@@ -102,65 +109,72 @@ function scheduler(st, interval, fn) {
 
 function initAudio() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
-  master = ctx.createGain(); master.gain.value = USER_VOL; master.connect(ctx.destination);
+  master = ctx.createGain(); master.gain.value = soundOn ? USER_VOL : 0; master.connect(ctx.destination);
+  sfxMaster = ctx.createGain(); sfxMaster.gain.value = sfxMuted ? 0 : .85; sfxMaster.connect(ctx.destination);
   const verb = ctx.createConvolver();
   {
-    const len = ctx.sampleRate * 2.4, b = ctx.createBuffer(2, len, ctx.sampleRate);
+    const len = ctx.sampleRate * 2.6, b = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
       const d = b.getChannelData(c);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
     }
     verb.buffer = b; verb.connect(master);
   }
 
-  // Light: warm ambient pad
+  // Light: silky warm ambient pad
   stations.ambient = makeStation((st, out) => {
-    const wet = ctx.createGain(); wet.gain.value = .65; out.connect(wet).connect(verb);
-    const chords = [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]];
-    scheduler(st, 3.2, (t, i) => {
-      chords[i % chords.length].forEach(n => tone(out, mtof(n), t, 4.2, { type: 'sine', vol: .045, attack: .8 }));
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+    lp.connect(out);
+    const wet = ctx.createGain(); wet.gain.value = .75; out.connect(wet).connect(verb);
+    const chords = [[48, 55, 59, 64], [45, 52, 57, 60], [41, 48, 52, 57], [43, 50, 55, 59]];
+    scheduler(st, 4.2, (t, i) => {
+      chords[i % chords.length].forEach(n => tone(lp, mtof(n), t, 5.4, { type: 'sine', vol: .042, attack: 1.2 }));
     });
   });
 
-  // Light: soft classical arpeggios
+  // Light: warm felt piano arpeggios
   stations.classical = makeStation((st, out) => {
-    const wet = ctx.createGain(); wet.gain.value = .6; out.connect(wet).connect(verb);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1350;
+    lp.connect(out);
+    const wet = ctx.createGain(); wet.gain.value = .7; out.connect(wet).connect(verb);
     const chords = [[50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [43, 50, 55, 59, 62], [45, 52, 57, 61, 64]];
-    scheduler(st, .46, (t, i) => {
+    scheduler(st, .62, (t, i) => {
       const ch = chords[Math.floor(i / 8) % chords.length];
       const pat = [0, 2, 3, 4, 3, 2, 1, 2];
       const n = ch[pat[i % 8]];
-      tone(out, mtof(n + 12), t, 2.4, { type: 'triangle', vol: .1 });
-      tone(out, mtof(n + 24), t, 1.2, { type: 'sine', vol: .025 });
-      if (i % 8 === 0) tone(out, mtof(ch[0] - 12), t, 3.5, { type: 'sine', vol: .12 });
+      tone(lp, mtof(n + 12), t, 2.8, { type: 'triangle', vol: .085, attack: .04 });
+      tone(lp, mtof(n + 24), t, 1.6, { type: 'sine', vol: .02, attack: .06 });
+      if (i % 8 === 0) tone(lp, mtof(ch[0] - 12), t, 4.2, { type: 'sine', vol: .1, attack: .12 });
     });
   });
 
-  // Light: brushed jazz
-  stations.jazz = makeStation((st, out) => {
-    const wet = ctx.createGain(); wet.gain.value = .3; out.connect(wet).connect(verb);
-    const brush = ctx.createBiquadFilter(); brush.type = 'bandpass'; brush.frequency.value = 6000;
-    const bg = ctx.createGain(); bg.gain.value = 0; brush.connect(bg).connect(out); loopNoise(brush);
-    const prog = [[38, [53, 57, 60, 64]], [43, [53, 57, 59, 64]], [36, [52, 55, 59, 62]], [45, [55, 57, 61, 64]]];
-    const walk = [0, 4, 7, 9], beat = .38;
-    scheduler(st, beat / 2, (t, i) => {
-      const tt = t + (i % 2 ? beat * .17 : 0);
-      bg.gain.setValueAtTime(i % 2 ? .04 : .08, tt); bg.gain.exponentialRampToValueAtTime(.001, tt + .12);
-      if (i % 2) return;
-      const b = i / 2, [root, ch] = prog[Math.floor(b / 4) % 4];
-      tone(out, mtof(root + walk[b % 4]), tt, beat * .95, { type: 'triangle', vol: .25 });
-      if (b % 4 === 0 || (b % 4 === 2 && Math.random() < .5))
-        ch.forEach(n => tone(out, mtof(n), tt, 1.2, { type: 'sine', vol: .045, attack: .02 }));
+  // Light: smooth calm Rhodes / lullaby chords (replaces jazz)
+  stations.calm = makeStation((st, out) => {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100;
+    lp.connect(out);
+    const wet = ctx.createGain(); wet.gain.value = .8; out.connect(wet).connect(verb);
+    const chords = [
+      [53, 57, 60, 64, 67], // Fmaj9
+      [52, 55, 59, 62, 67], // Em9
+      [50, 53, 57, 60, 64], // Dm9
+      [48, 52, 55, 59, 62], // Cmaj9
+    ];
+    scheduler(st, 3.6, (t, i) => {
+      const ch = chords[i % chords.length];
+      ch.forEach((n, idx) => {
+        tone(lp, mtof(n), t + idx * .18, 4.6, { type: 'sine', vol: .038, attack: .45 });
+        if (idx === 0) tone(lp, mtof(n - 12), t, 4.8, { type: 'sine', vol: .05, attack: .6 });
+      });
     });
   });
 
-  // Light: soft rain
+  // Light: soft gentle rain
   stations.rain = makeStation((st, out) => {
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
-    const g1 = ctx.createGain(); g1.gain.value = .4; lp.connect(g1).connect(out); loopNoise(lp);
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5000;
-    const g2 = ctx.createGain(); g2.gain.value = .06; hp.connect(g2).connect(out); loopNoise(hp);
-    scheduler(st, .035, t => { if (Math.random() < .25) tone(out, 1500 + Math.random() * 2800, t, .03, { vol: .025 }); });
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
+    const g1 = ctx.createGain(); g1.gain.value = .36; lp.connect(g1).connect(out); loopNoise(lp);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5200;
+    const g2 = ctx.createGain(); g2.gain.value = .045; hp.connect(g2).connect(out); loopNoise(hp);
+    scheduler(st, .045, t => { if (Math.random() < .2) tone(out, 1400 + Math.random() * 2400, t, .035, { vol: .02 }); });
   });
 
   // Dark: deep minimal ambient pads
@@ -213,8 +227,10 @@ function updateSoundLabel(sec) {
 soundBtn.addEventListener('click', () => {
   if (!ctx) initAudio();
   soundOn = !soundOn;
+  sfxMuted = !soundOn;
   ctx.resume();
   master.gain.linearRampToValueAtTime(soundOn ? USER_VOL : 0, ctx.currentTime + .4);
+  sfxMaster.gain.linearRampToValueAtTime(sfxMuted ? 0 : .85, ctx.currentTime + .2);
   if (soundOn && activeSec) { current = null; play(soundFor(activeSec)); }
   updateSoundLabel(activeSec);
 });

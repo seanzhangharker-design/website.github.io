@@ -79,7 +79,7 @@
   </section>
 
   <!-- HONORS TAB -->
-  <section id="honors" class="sec" role="tabpanel" data-sound="jazz" data-sound-label="Jazz">
+  <section id="honors" class="sec" role="tabpanel" data-sound="calm" data-sound-label="Calm">
     <p class="eyebrow mono">02 / Honors &amp; Awards</p>
     <h2>Honors</h2>
     <div class="cards three">
@@ -199,7 +199,13 @@
       </div>
     </div>
 
-    <div class="pg-arena" id="pgArena">
+    <div class="pg-zones mono" role="group" aria-label="Playground zone">
+      <button class="pg-zone active" data-zone="park" type="button">Park</button>
+      <button class="pg-zone" data-zone="aquarium" type="button">Aquarium</button>
+      <button class="pg-zone" data-zone="sandbox" type="button">Sandbox</button>
+    </div>
+
+    <div class="pg-arena" id="pgArena" data-zone="park">
       <div class="pg-empty" id="pgEmpty">
         <div class="pg-empty-inner">
           <p class="muted">You haven't summoned a mythical creature yet.</p>
@@ -207,21 +213,74 @@
         </div>
       </div>
 
-      <button class="pg-ring r1" type="button" title="Run the Agility Ring Course">01</button>
-      <button class="pg-ring r2" type="button" title="Run the Agility Ring Course">02</button>
-      <button class="pg-ring r3" type="button" title="Run the Agility Ring Course">03</button>
+      <!-- Aquarium decorative line-art backdrop -->
+      <div class="pg-decor decor-aquarium" aria-hidden="true">
+        <svg class="aq-wave" viewBox="0 0 600 24" preserveAspectRatio="none">
+          <path d="M0 12 Q37.5 3 75 12 T150 12 T225 12 T300 12 T375 12 T450 12 T525 12 T600 12" fill="none" stroke="currentColor" stroke-width="1.3"/>
+        </svg>
+        <svg class="aq-kelp aq-kelp-l" viewBox="0 0 40 120" width="36" height="108">
+          <path d="M18 120 Q8 90 20 65 T16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          <path d="M28 120 Q36 96 26 74 T30 34" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity=".6"/>
+        </svg>
+        <svg class="aq-kelp aq-kelp-r" viewBox="0 0 40 120" width="36" height="108">
+          <path d="M22 120 Q32 88 20 62 T24 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          <path d="M12 120 Q4 96 14 76 T10 38" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity=".6"/>
+        </svg>
+      </div>
 
-      <button class="pg-station st-bowl" id="pgBowl" type="button" title="Drop a treat">
+      <!-- Sandbox decorative zen sand lines -->
+      <div class="pg-decor decor-sandbox" aria-hidden="true">
+        <svg class="sb-lines" viewBox="0 0 800 180" preserveAspectRatio="none">
+          <path d="M0 40 Q200 18 400 40 T800 40" fill="none" stroke="currentColor" stroke-width="1" opacity=".4"/>
+          <path d="M0 95 Q200 72 400 95 T800 95" fill="none" stroke="currentColor" stroke-width="1" opacity=".32"/>
+          <path d="M0 150 Q200 128 400 150 T800 150" fill="none" stroke="currentColor" stroke-width="1" opacity=".25"/>
+        </svg>
+      </div>
+
+      <!-- PARK STATIONS -->
+      <button class="pg-ring r1 zone-park" type="button" title="Run the Agility Ring Course">01</button>
+      <button class="pg-ring r2 zone-park" type="button" title="Run the Agility Ring Course">02</button>
+      <button class="pg-ring r3 zone-park" type="button" title="Run the Agility Ring Course">03</button>
+
+      <button class="pg-station st-bowl zone-park" id="pgBowl" type="button" title="Drop a treat">
         <svg viewBox="0 0 36 20" width="32" height="18"><path d="M4 6 H32 L28 17 H8 Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
         <span>Feed</span>
       </button>
-      <button class="pg-station st-pad" id="pgPad" type="button" title="Bounce on the Jump Pad">
+      <button class="pg-station st-pad zone-park" id="pgPad" type="button" title="Bounce on the Jump Pad">
         <svg viewBox="0 0 40 20" width="36" height="18"><path d="M4 5 H36 M10 5 L30 11 L10 17 H30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Jump Pad</span>
       </button>
-      <button class="pg-station st-track" id="pgTrack" type="button" title="Run a habitat lap">
+      <button class="pg-station st-track zone-park" id="pgTrack" type="button" title="Run a habitat lap">
         <svg viewBox="0 0 36 20" width="32" height="18"><path d="M3 10 Q11 3 18 10 T33 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         <span>Lap</span>
+      </button>
+
+      <!-- AQUARIUM STATIONS -->
+      <button class="pg-station st-bowl zone-aquarium" id="pgBubbles" type="button" title="Ride the bubble stream">
+        <svg viewBox="0 0 36 22" width="32" height="20"><circle cx="12" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="22" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="17" cy="4" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+        <span>Bubbles</span>
+      </button>
+      <button class="pg-station st-pad zone-aquarium" id="pgCoral" type="button" title="Swim through the coral arch">
+        <svg viewBox="0 0 44 22" width="38" height="20"><path d="M6 20 Q22 -2 38 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M14 20 Q22 8 30 20" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".6"/></svg>
+        <span>Coral Arch</span>
+      </button>
+      <button class="pg-station st-track zone-aquarium" id="pgFlakes" type="button" title="Sprinkle aquarium flakes">
+        <svg viewBox="0 0 36 20" width="32" height="18"><path d="M8 6 L12 10 M18 4 L21 9 M26 7 L29 12 M13 14 L17 16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span>Flakes</span>
+      </button>
+
+      <!-- SANDBOX STATIONS -->
+      <button class="pg-station st-bowl zone-sandbox" id="pgCastle" type="button" title="Build up the sandcastle">
+        <svg viewBox="0 0 40 24" width="36" height="22"><path d="M6 22 V10 H11 V14 H16 V8 H24 V14 H29 V10 H34 V22 Z M17 22 V16 H23 V22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        <span id="pgCastleLabel">Castle Lv.0</span>
+      </button>
+      <button class="pg-station st-pad zone-sandbox" id="pgDig" type="button" title="Dig for buried treasure">
+        <svg viewBox="0 0 36 22" width="32" height="20"><path d="M6 18 Q18 8 30 18 M15 7 L21 13 M21 7 L15 13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <span>Dig Spot</span>
+      </button>
+      <button class="pg-station st-track zone-sandbox" id="pgRoll" type="button" title="Playful sand roll">
+        <svg viewBox="0 0 36 20" width="32" height="18"><path d="M4 15 Q18 4 32 15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3" stroke-linecap="round"/></svg>
+        <span>Sand Roll</span>
       </button>
     </div>
 
