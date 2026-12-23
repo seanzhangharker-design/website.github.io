@@ -286,8 +286,73 @@ $('#copyEmail').addEventListener('click', async () => {
   catch { say('seanzhangharker@gmail.com'); }
 });
 
+/* ---------- 10-DIGIT PI ENTRY GATE ---------- */
+(() => {
+  const gate = $('#piGate'), input = $('#piInput'), slots = $$('#piSlots i'), msg = $('#piMsg'), wrap = $('#piSlots');
+  if (!gate || !input) return;
+  const PI10 = '3141592653';
+  let unlocked = false;
+
+  function renderSlots(digits, state = '') {
+    slots.forEach((el, i) => {
+      el.textContent = digits[i] || '';
+      el.className = '';
+      if (state === 'ok') el.classList.add('ok');
+      else if (state === 'bad') el.classList.add(digits[i] === PI10[i] ? 'filled' : 'bad');
+      else if (digits[i]) el.classList.add('filled');
+      else if (i === digits.length) el.classList.add('cur');
+    });
+  }
+
+  wrap.addEventListener('click', () => input.focus());
+  renderSlots('');
+  setTimeout(() => input.focus(), 60);
+
+  input.addEventListener('input', () => {
+    if (unlocked) return;
+    const digits = input.value.replace(/[^0-9]/g, '').slice(0, 10);
+    // Keep clean display formatting with optional decimal after first digit
+    const formatted = digits.length > 1 ? digits[0] + '.' + digits.slice(1) : digits;
+    if (input.value !== formatted) input.value = formatted;
+
+    msg.classList.remove('err');
+    if (digits.length < 10) {
+      renderSlots(digits);
+      msg.textContent = `${digits.length} / 10 digits`;
+      return;
+    }
+
+    if (digits === PI10) {
+      unlocked = true;
+      renderSlots(digits, 'ok');
+      msg.textContent = 'Correct — welcome.';
+      const b = ensureSfx();
+      if (b) {
+        const t = ctx.currentTime;
+        [64, 69, 76].forEach((n, i) => tone(b, mtof(n), t + i * .075, .45, { type: 'triangle', vol: .06 }));
+      }
+      setTimeout(() => {
+        gate.classList.add('open');
+        document.body.classList.remove('locked');
+        input.blur();
+        setTimeout(() => gate.remove(), 500);
+      }, 360);
+    } else {
+      renderSlots(digits, 'bad');
+      msg.textContent = 'Not quite — try again.';
+      msg.classList.add('err');
+      wrap.classList.remove('shake');
+      void wrap.offsetWidth;
+      wrap.classList.add('shake');
+      const b = ensureSfx();
+      if (b) tone(b, 190, ctx.currentTime, .18, { type: 'triangle', vol: .06 });
+    }
+  });
+})();
+
 /* ---------- KEYBOARD SHORTCUTS ---------- */
 addEventListener('keydown', e => {
+  if (document.body.classList.contains('locked')) return;
   if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea/i.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
   if (e.key === 'Escape') $('.lightbox')?.remove();

@@ -13,7 +13,20 @@
 <link rel="stylesheet" href="playground.css">
 <script>try{var t=localStorage.getItem('sz-theme');if(t==='dark'||t==='space')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head>
-<body>
+<body class="locked">
+
+<!-- 10-Digit Pi Entry Gate -->
+<div class="pi-gate" id="piGate" role="dialog" aria-modal="true" aria-labelledby="piTitle">
+  <div class="pi-box">
+    <p class="eyebrow mono">Sean Zhang · San Jose, CA</p>
+    <h1 class="pi-title" id="piTitle">Enter the first 10 digits of π</h1>
+    <div class="pi-slots mono" id="piSlots" aria-hidden="true">
+      <i></i><span class="pi-dot">.</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <input id="piInput" class="pi-input mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="3._________" aria-label="First 10 digits of pi" autofocus>
+    <p class="pi-msg mono small" id="piMsg">0 / 10 digits</p>
+  </div>
+</div>
 
 <header class="topbar">
   <a href="#home" data-tab="home" class="brand">Sean Zhang</a>
@@ -57,7 +70,7 @@
       <li><a href="#paragonx" data-tab="paragonx"><span class="mono">03</span><strong>ParagonX</strong><em>Student-founded math nonprofit</em></a></li>
       <li><a href="#research" data-tab="research"><span class="mono">04</span><strong>Research</strong><em>Real-time ASL smart glasses</em></a></li>
       <li><a href="#potw" data-tab="potw"><span class="mono">05</span><strong>Problem of the Week</strong><em>Weekly math challenge</em></a></li>
-      <li><a href="#playground" data-tab="playground"><span class="mono">06</span><strong>Playground</strong><em>Feed, train &amp; evolve your mythical creature</em></a></li>
+      <li><a href="#playground" data-tab="playground"><span class="mono">06</span><strong>Playground</strong><em>Feed, train &amp; grow your dog</em></a></li>
       <li><a href="#gallery" data-tab="gallery"><span class="mono">07</span><strong>Gallery</strong><em>Photos</em></a></li>
       <li><a href="#contact" data-tab="contact"><span class="mono">08</span><strong>Contact</strong><em>LinkedIn · Instagram · Email</em></a></li>
     </ul>
@@ -180,14 +193,14 @@
   <section id="playground" class="sec" role="tabpanel" data-sound="ambient" data-sound-label="Ambient">
     <p class="eyebrow mono">06 / Playground</p>
     <h2>Playground</h2>
-    <p class="section-sub">Feed your mythical creature and take it through the playground to help it grow and evolve.</p>
+    <p class="section-sub">Feed your dog and take it through the park, aquarium, or sandbox to help it grow.</p>
 
     <div class="pg-status">
       <div class="pg-id">
         <div class="pg-thumb" id="pgThumb"></div>
         <div>
-          <div class="pg-name" id="pgName">No creature summoned</div>
-          <div class="pg-meta mono" id="pgMeta">Summon a creature to begin</div>
+          <div class="pg-name" id="pgName">No dog adopted yet</div>
+          <div class="pg-meta mono" id="pgMeta">Adopt a dog to begin</div>
         </div>
       </div>
       <div class="pg-meter mono">
@@ -208,8 +221,8 @@
     <div class="pg-arena" id="pgArena" data-zone="park">
       <div class="pg-empty" id="pgEmpty">
         <div class="pg-empty-inner">
-          <p class="muted">You haven't summoned a mythical creature yet.</p>
-          <button class="btn mono" id="pgSummonBtn">✦ Summon a Creature</button>
+          <p class="muted">You haven't adopted a dog yet.</p>
+          <button class="btn mono" id="pgSummonBtn">🐾 Adopt a Dog</button>
         </div>
       </div>
 
@@ -285,16 +298,16 @@
     </div>
 
     <div class="pg-controls">
-      <button class="btn mono" id="pgFeedBerry" type="button">🍓 Berry (+15)</button>
-      <button class="btn mono" id="pgFeedStar" type="button">✦ Starfruit (+25)</button>
-      <button class="btn mono" id="pgFeedAmbrosia" type="button">🍯 Ambrosia (+40)</button>
+      <button class="btn mono" id="pgFeedBerry" type="button">🦴 Biscuit (+15)</button>
+      <button class="btn mono" id="pgFeedStar" type="button">🥩 Treat (+25)</button>
+      <button class="btn mono" id="pgFeedAmbrosia" type="button">🎂 Pup Cake (+40)</button>
       <button class="btn ghost mono" id="pgFetchBtn" type="button">Fetch (+20)</button>
       <button class="btn ghost mono" id="pgRingsBtn" type="button">Rings (+20)</button>
       <button class="btn ghost mono" id="pgPadBtn" type="button">Jump (+15)</button>
       <button class="btn ghost mono" id="pgTrackBtn" type="button">Lap (+18)</button>
       <button class="btn ghost mono" id="pgTrickBtn" type="button">Trick (Space)</button>
     </div>
-    <p class="pg-hint mono">Click anywhere inside the playground to guide your creature · Reaches Evolution at 100 XP.</p>
+    <p class="pg-hint mono">Click anywhere inside the playground to guide your dog · Reaches full-grown Champion at 100 XP.</p>
   </section>
 
   <!-- GALLERY TAB -->

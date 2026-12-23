@@ -380,12 +380,14 @@
     });
   }
 
+  const isLocked = () => document.body.classList.contains('locked');
+
   /* ---------- SCROLL: natural movement on scroll ---------- */
   let lastScrollMove = 0, lastScrollY = scrollY;
   addEventListener('scroll', () => {
     const dy = scrollY - lastScrollY;
     lastScrollY = scrollY;
-    if (!pet || reduced) return;
+    if (!pet || reduced || isLocked()) return;
     if (arenaEl) {
       if (!busy) {
         py -= dy;
@@ -407,7 +409,7 @@
   const UI = 'a,button,input,label,select,textarea,[data-lightbox],.pets,.topbar,.lightbox,.pg-station,.pg-controls,.pg-empty';
   let lastMoveXp = 0;
   document.addEventListener('pointerdown', e => {
-    if (!pet || busy || e.button > 0 || el.hidden) return;
+    if (!pet || busy || e.button > 0 || el.hidden || isLocked()) return;
     if (e.target.closest(UI)) return;
     if (e.target.closest('#roamPet')) { poke(); return; }
     // On Playground tab, only move when clicking inside the playground arena
@@ -491,109 +493,89 @@
     idleSince = performance.now(); setState('idle'); busy = false;
   }
 
-  /* ---------- SPACE: 16 UNIQUE MYTHICAL TRICKS ---------- */
+  /* ---------- SPACE: 16 UNIQUE REAL-LIFE DOG TRICKS ---------- */
   const TRICKS = {
-    async kitsune() {
-      const rc = activeRect();
-      for (let i = 0; i < 6; i++) fxAt('✦', Math.cos(i) * 32, Math.sin(i) * 24, { dy: -28, size: 16, dur: 800 });
-      await tAnim([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.15) rotate(360deg)' }], { duration: 360, fill: 'forwards' });
-      [px, py] = bounds(rand(rc.l, rc.r), rand(rc.t, rc.b)); place();
-      for (let i = 0; i < 6; i++) fxAt('✧', rand(-30, 30), rand(-24, 24), { dy: -36, size: 16, dur: 900 });
-      await tAnim([{ opacity: 0, transform: 'scale(.15) rotate(-360deg)' }, { opacity: 1, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 420 });
+    async golden() { // Joyful golden fetch flip
+      fxAt('🎾', 0, -48, { dy: -45, size: 20, dur: 950 });
+      await tAnim([{ transform: 'scale(1)' }, { transform: 'translateY(-54px) rotate(-360deg) scale(1.1)', offset: .55 }, { transform: 'none' }], { duration: 760 });
     },
-    async slime() {
-      for (let i = 0; i < 3; i++) {
-        await tAnim([
-          { transform: 'scale(1.35,.65) translateY(8px)' },
-          { transform: `scale(.75,1.35) translateY(${-42 - i * 22}px)`, offset: .45 },
-          { transform: 'scale(1.25,.75) translateY(4px)', offset: .85 },
-          { transform: 'none' }
-        ], { duration: 460 });
-        const c = C(); spawnDust(c.x, c.y + SZ * .35, 1);
-      }
+    async lab() { // Happy splashy belly flop
+      const c = C(); spawnRiver(c.x, c.y + 22, 0);
+      await tAnim([{ transform: 'scale(1)' }, { transform: 'translateY(-36px) rotate(12deg)', offset: .4 }, { transform: 'scale(1.25,.75) translateY(8px)', offset: .8 }, { transform: 'none' }], { duration: 680 });
+      fxAt('WOOF!', 0, -44, { size: 14, dur: 900 });
     },
-    async jackalope() {
-      const rc = activeRect(), dir = px < (rc.l + rc.r) / 2 ? 1 : -1;
-      await Promise.all([
-        travel(px + dir * 180, py, { speed: 1.4 }),
-        tAnim([{ transform: 'rotate(0)' }, { transform: `translateY(-54px) rotate(${dir * 720}deg)`, offset: .5 }, { transform: 'none' }], { duration: 680 })
-      ]);
-    },
-    async kelpie() {
-      const rc = activeRect(), tx = px < (rc.l + rc.r) / 2 ? rc.r - 12 : rc.l + 12;
-      await travel(tx, py, { speed: 1.7 });
-      const c = C(); spawnRiver(c.x, c.y + 18, 0);
-    },
-    async sylph() {
-      const c = C();
-      for (let i = 0; i < 6; i++) {
-        const a = i / 6 * Math.PI * 2;
-        spawnCloud(c.x + Math.cos(a) * 52, c.y + Math.sin(a) * 28, a * 57);
-      }
-      await tAnim([{ transform: 'rotate(0) translateY(0)' }, { transform: 'rotate(360deg) translateY(-34px)', offset: .5 }, { transform: 'rotate(720deg) translateY(0)' }], { duration: 950, easing: 'ease-in-out' });
-    },
-    async gryphon() {
+    async beagle() { // Nose-down scent trail dash
       const rc = activeRect(), hx = px, hy = py;
-      await travel(clamp(hx + (hx < (rc.l + rc.r) / 2 ? 150 : -150), rc.l, rc.r), rc.t + 10, { speed: 1.3 });
-      await tAnim([{ transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 300 });
-      await travel(hx, hy, { speed: 1.5 });
+      fxAt('sniff…', 0, -34, { size: 13, dur: 700 });
+      await travel(clamp(hx + (hx < (rc.l + rc.r) / 2 ? 170 : -170), rc.l, rc.r), hy, { speed: 1.55 });
+      fxAt('🦴', 0, -42, { size: 20, dur: 900 });
     },
-    async selkie() {
-      const c = C();
-      for (let i = 0; i < 3; i++) setTimeout(() => spawnRiver(c.x + (i - 1) * 32, c.y + 20, 0), i * 160);
-      await tAnim([{ transform: 'rotate(0) translateY(0)' }, { transform: 'rotate(-360deg) translateY(-28px)', offset: .55 }, { transform: 'rotate(-720deg) translateY(0)' }], { duration: 900 });
-    },
-    async hippogriff() {
-      await tAnim([{ transform: 'rotate(0)' }, { transform: `rotate(${-facing * 24}deg) translateY(8px)`, offset: .4 }, { transform: 'rotate(0)' }], { duration: 600 });
-      const rc = activeRect(), tx = px < (rc.l + rc.r) / 2 ? px + 180 : px - 180;
-      await travel(tx, py, { speed: 1.25 });
-    },
-    async tanuki() {
-      fxAt('🍃', 0, -34, { dx: -26, dy: -36, size: 22 }); fxAt('🍃', 0, -34, { dx: 26, dy: -36, size: 22 });
-      await tAnim([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(540deg) scale(1.2)', offset: .5 }, { transform: 'rotate(1080deg) scale(1)' }], { duration: 820 });
-    },
-    async pegasus() {
-      const rc = activeRect(), tx = px < (rc.l + rc.r) / 2 ? rc.r - 12 : rc.l + 12;
-      await travel(tx, clamp(py - 40, rc.t, rc.b), { speed: 1.5 });
-    },
-    async leviathan() {
-      const hx = px, hy = py;
-      await travel(hx + 120, hy - 35, { speed: 1.3 });
-      await travel(hx - 120, hy + 35, { speed: 1.3 });
-      await travel(hx, hy, { speed: 1.2 });
-    },
-    async cerberus() {
-      const hx = px, hy = py;
-      await travel(hx + 90, hy - 20, { speed: 1.8 });
-      await travel(hx - 90, hy + 20, { speed: 1.8 });
+    async corgi() { // Turbo Corgi zoomies
+      const rc = activeRect(), hx = px, hy = py;
+      await travel(clamp(hx + 140, rc.l, rc.r), clamp(hy - 30, rc.t, rc.b), { speed: 1.8 });
+      await travel(clamp(hx - 140, rc.l, rc.r), clamp(hy + 25, rc.t, rc.b), { speed: 1.8 });
       await travel(hx, hy, { speed: 1.8 });
-      fxAt('✦', 0, -38, { size: 18 });
+      await tAnim([{ transform: 'rotate(0)' }, { transform: 'rotate(720deg)' }], { duration: 520 });
     },
-    async phoenix() {
-      for (let i = 0; i < 6; i++) fxAt('✦', rand(-38, 38), rand(-24, 24), { dy: -55, size: 16, dur: 1100 });
-      const c = C(); spawnCloud(c.x, c.y + 16, 0);
-      await tAnim([{ transform: 'scale(1)' }, { transform: 'translateY(-48px) rotate(360deg) scale(1.28)', offset: .55 }, { transform: 'none' }], { duration: 950 });
+    async pug() { // Adorable pug sneeze-hop
+      await tAnim([{ transform: 'scale(1.08,.92)' }, { transform: 'scale(1.14,.88)', offset: .4 }, { transform: 'translateY(-32px) rotate(-14deg) scale(.92,1.14)', offset: .7 }, { transform: 'none' }], { duration: 620 });
+      fxAt('ACHOO!', -facing * 26, -34, { size: 13, dur: 900 });
     },
-    async kraken() {
-      const rc = activeRect(), c = C();
-      for (let i = 0; i < 4; i++) spawnRiver(c.x + rand(-28, 28), c.y + rand(-14, 24), rand(-30, 30));
-      await travel(rand(rc.l, rc.r), rand(rc.t, rc.b), { speed: 1.85 });
+    async shiba() { // Dignified 360 spin + side-eye
+      await tAnim([{ transform: 'rotate(0)' }, { transform: 'translateY(-24px) rotate(360deg)', offset: .5 }, { transform: 'none' }], { duration: 680 });
+      fxAt('much wow', 0, -44, { size: 13, dur: 1100 });
     },
-    async thunderbird() {
-      const rc = activeRect(), c = C();
-      spawnTrail(
-        `<svg viewBox="0 0 32 70" width="32" height="70"><path d="M18 2 L6 34 H17 L12 68 L28 28 H17 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
-        c.x, c.y - 38, 32, 70, { dur: 520, cls: 'cloud' }
-      );
-      const tx = px < (rc.l + rc.r) / 2 ? rc.r - 12 : rc.l + 12;
-      await travel(tx, py, { speed: 1.75 });
+    async husky() { // Dramatic Husky howl
+      await tAnim([{ transform: 'rotate(0)' }, { transform: `rotate(${-facing * 22}deg) translateY(-8px) scale(1.1)`, offset: .35 }, { transform: `rotate(${-facing * 22}deg) translateY(-8px) scale(1.1)`, offset: .75 }, { transform: 'none' }], { duration: 1100 });
+      fxAt('AWOOOOO!', 0, -52, { dy: -40, size: 15, dur: 1300 });
     },
-    async dragon() {
-      await tAnim([{ transform: 'rotate(0)' }, { transform: `rotate(${-facing * 14}deg) scale(1.15)` }], { duration: 280, fill: 'forwards' });
-      [...'3.14159265'].forEach((d, i) => setTimeout(() => {
-        fxAt(d, facing * (42 + i * 24), -12 - i * 3, { dx: facing * 22, dy: -54, size: 18, dur: 1400 });
-      }, i * 95));
-      await sleep(1450);
+    async dachshund() { // Tunnel dig & pop-up
+      const rc = activeRect();
+      await tAnim([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(28px) scale(.6)' }], { duration: 340, fill: 'forwards' });
+      [px, py] = bounds(rand(rc.l, rc.r), rand(rc.t, rc.b)); place();
+      const c = C(); spawnSandPrint(c.x, c.y + 24);
+      await tAnim([{ opacity: 0, transform: 'translateY(28px) scale(.6)' }, { opacity: 1, transform: 'translateY(-22px) scale(1.15)', offset: .6 }, { opacity: 1, transform: 'none' }], { duration: 480 });
+    },
+    async poodle() { // Show-dog prance & twirl
+      for (let i = 0; i < 3; i++) {
+        await tAnim([{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-26px) rotate(12deg)', offset: .5 }, { transform: 'none' }], { duration: 300 });
+      }
+      fxAt('✦', 0, -48, { size: 18, dur: 900 });
+    },
+    async samoyed() { // Fluffy cloud bounce
+      const c = C(); spawnCloud(c.x, c.y + 18, 0);
+      await tAnim([{ transform: 'scale(1.25,.78)' }, { transform: 'translateY(-58px) scale(1.12)', offset: .5 }, { transform: 'scale(1.2,.82)', offset: .88 }, { transform: 'none' }], { duration: 760 });
+      fxAt('☁', 0, -46, { size: 20, dur: 1000 });
+    },
+    async dalmatian() { // High-speed sprint across the screen
+      const rc = activeRect(), tx = px < (rc.l + rc.r) / 2 ? rc.r - 12 : rc.l + 12;
+      await travel(tx, py, { speed: 1.95 });
+      fxAt('FAST!', 0, -42, { size: 13, dur: 900 });
+    },
+    async aussie() { // Agility weave hops
+      const rc = activeRect(), hx = px, hy = py;
+      await travel(clamp(hx + 100, rc.l, rc.r), clamp(hy - 45, rc.t, rc.b), { speed: 1.7 });
+      await travel(clamp(hx - 100, rc.l, rc.r), clamp(hy - 45, rc.t, rc.b), { speed: 1.7 });
+      await travel(hx, hy, { speed: 1.7 });
+    },
+    async frenchie() { // Bat-ear happy wiggle
+      await tAnim([{ transform: 'rotate(-14deg) scale(1.06)' }, { transform: 'rotate(14deg) scale(1.06)' }], { duration: 130, iterations: 6, direction: 'alternate' });
+      fxAt('♡', 0, -44, { size: 18, dur: 900 });
+    },
+    async bernese() { // Gentle alpine stomp & shake
+      await tAnim([{ transform: 'translateY(0)' }, { transform: 'translateY(-28px) scale(1.1)', offset: .45 }, { transform: 'scale(1.2,.82) translateY(8px)', offset: .8 }, { transform: 'none' }], { duration: 680 });
+      const c = C(); spawnDust(c.x - 16, c.y + 26, -1); spawnDust(c.x + 16, c.y + 26, 1);
+    },
+    async bordercollie() { // Precision herding circle
+      const rc = activeRect(), hx = px, hy = py;
+      await travel(clamp(hx + 120, rc.l, rc.r), clamp(hy - 50, rc.t, rc.b), { speed: 1.85 });
+      await travel(clamp(hx + 120, rc.l, rc.r), clamp(hy + 50, rc.t, rc.b), { speed: 1.85 });
+      await travel(hx, hy, { speed: 1.85 });
+      fxAt('10/10', 0, -46, { size: 13, dur: 1000 });
+    },
+    async chow() { // Fluffy lion-mane shake
+      await tAnim([{ transform: 'rotate(-18deg) scale(1.14)' }, { transform: 'rotate(18deg) scale(1.14)' }], { duration: 110, iterations: 7, direction: 'alternate' });
+      fxAt('ROAR (softly)', 0, -46, { size: 13, dur: 1100 });
     },
   };
 
@@ -605,9 +587,9 @@
   }
 
   async function runTrick() {
-    if (!pet || busy || el.hidden) return;
+    if (!pet || busy || el.hidden || isLocked()) return;
     busy = true; stopMove(); wake(); setState('trick'); trickSfx();
-    try { await (TRICKS[pet.id] || TRICKS.kitsune)(); } catch (e) {}
+    try { await (TRICKS[pet.id] || TRICKS.golden)(); } catch (e) {}
     T.getAnimations().forEach(a => a.cancel());
     [px, py] = bounds(px, py); place();
     idleSince = performance.now(); setState('idle'); busy = false;
@@ -615,10 +597,11 @@
   }
 
   addEventListener('keydown', e => {
+    if (isLocked()) return;
     if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     if (/^(input|textarea|select|button|a)$/i.test(e.target.tagName) || e.target.isContentEditable) return;
     if (!pet) {
-      if (!hinted) { hinted = true; window.szSay && window.szSay('Summon a mythical creature (bottom right) — then press Space'); }
+      if (!hinted) { hinted = true; window.szSay && window.szSay('Adopt a dog (bottom right) — then press Space for a trick!'); }
       return;
     }
     e.preventDefault();

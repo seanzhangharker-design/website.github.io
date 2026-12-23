@@ -24,8 +24,8 @@
     if (!p) {
       emptyEl.hidden = false;
       thumb.innerHTML = `<span class="mono muted">?</span>`;
-      nameEl.textContent = 'No creature summoned';
-      metaEl.innerHTML = 'Summon a mythical creature to play &amp; evolve';
+      nameEl.textContent = 'No dog adopted yet';
+      metaEl.innerHTML = 'Adopt a dog to play, train &amp; watch it grow';
       stageText.textContent = 'STAGE 0';
       xpText.textContent = '0 / 100 XP';
       barEl.style.width = '0%';
@@ -35,8 +35,8 @@
     const st = window.SZ_PETS.getStage(p.id);
     thumb.innerHTML = render(p.id, 48, st.evolved);
     nameEl.textContent = window.SZ_PETS.displayName(p);
-    metaEl.innerHTML = `<b>${st.label}</b> · ${window.SZ_PETS.HAB_LABEL[p.h]} · Size ${st.evolved ? 'MAX (Evolved)' : st.scale.toFixed(2) + '×'}`;
-    stageText.textContent = st.evolved ? '✦ EVOLVED' : `STAGE ${st.stage} · ${st.label.toUpperCase()}`;
+    metaEl.innerHTML = `<b>${st.label}</b> · Size ${st.evolved ? 'MAX (Grown)' : st.scale.toFixed(2) + '×'}`;
+    stageText.textContent = st.evolved ? '✦ CHAMPION' : `STAGE ${st.stage} · ${st.label.toUpperCase()}`;
     xpText.textContent = st.evolved ? `${st.xp} XP · MAX` : `${st.xp} / ${st.next} XP`;
     barEl.style.width = st.pct + '%';
   }
@@ -265,11 +265,11 @@
   /* ---------- WIRING ---------- */
   zoneBtns.forEach(b => b.addEventListener('click', () => setZone(b.dataset.zone)));
   $('#pgSummonBtn').onclick = () => window.SZ_PETS?.openSummon();
-  $('#pgFeedBerry').onclick = () => feed('🍓', 15, 'BERRY');
-  $('#pgFeedStar').onclick = () => feed('✦', 25, 'STARFRUIT');
-  $('#pgFeedAmbrosia').onclick = () => feed('🍯', 40, 'AMBROSIA');
-  $('#pgBowl').onclick = () => feed('🍓', 15, 'TREAT');
-  $('#pgFlakes').onclick = () => feed('✧', 15, 'FLAKES');
+  $('#pgFeedBerry').onclick = () => feed('🦴', 15, 'BISCUIT');
+  $('#pgFeedStar').onclick = () => feed('🥩', 25, 'TREAT');
+  $('#pgFeedAmbrosia').onclick = () => feed('🎂', 40, 'PUP CAKE');
+  $('#pgBowl').onclick = () => feed('🦴', 15, 'BISCUIT');
+  $('#pgFlakes').onclick = () => feed('🦴', 15, 'SNACK');
   $('#pgPad').onclick = jumpPad;
   $('#pgPadBtn').onclick = jumpPad;
   $('#pgRingsBtn').onclick = ringCourse;

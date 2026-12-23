@@ -307,4 +307,57 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;margin-bottom:6px}
 [data-theme="dark"] .toast{background:#000000;color:#F5F5F7;border-color:#a855f7}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* ---------- 10-Digit Pi Entry Gate ---------- */
+body.locked{overflow:hidden}
+body.locked #roamPet,body.locked .pets{opacity:0;pointer-events:none}
+.pi-gate{
+  position:fixed;
+  inset:0;
+  z-index:200;
+  background:var(--bg);
+  color:var(--fg);
+  display:grid;
+  place-items:center;
+  padding:24px;
+  transition:opacity .45s ease,visibility .45s ease;
+}
+.pi-gate.open{opacity:0;visibility:hidden;pointer-events:none}
+.pi-box{width:min(520px,100%);text-align:center;display:grid;gap:18px;justify-items:center}
+.pi-title{font-size:clamp(1.6rem,4vw,2.3rem);font-weight:600;letter-spacing:-.03em;margin:0}
+.pi-slots{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;cursor:text}
+.pi-slots i{
+  width:36px;
+  height:46px;
+  border:1px solid var(--line);
+  display:grid;
+  place-items:center;
+  font-style:normal;
+  font-size:1.25rem;
+  font-weight:500;
+  color:var(--fg);
+  transition:border-color .15s,background .15s,color .15s;
+}
+.pi-slots i.filled{border-color:var(--line-strong)}
+.pi-slots i.cur{border-color:var(--line-strong);border-bottom-width:2.5px}
+.pi-slots i.ok{background:var(--accent);color:var(--accent-fg);border-color:var(--line-strong)}
+.pi-slots i.bad{border-color:#dc2626;color:#dc2626}
+.pi-dot{font-size:1.5rem;font-weight:600;color:var(--muted);padding:0 2px;align-self:flex-end;line-height:1.1}
+.pi-slots.shake{animation:piShake .38s ease}
+@keyframes piShake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.pi-input{
+  width:min(280px,100%);
+  padding:10px 14px;
+  text-align:center;
+  font-size:1rem;
+  letter-spacing:.14em;
+  background:var(--bg);
+  color:var(--fg);
+  border:1px solid var(--line-strong);
+  outline:none;
+}
+.pi-input:focus{border-width:1.5px}
+.pi-msg{color:var(--muted);min-height:1.3em}
+.pi-msg.err{color:#dc2626}
+@media(max-width:520px){.pi-slots i{width:28px;height:38px;font-size:1rem}.pi-slots{gap:4px}}
+
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}

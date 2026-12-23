@@ -44,12 +44,11 @@
 .pet-actions .btn{padding:6px 11px;font-size:.72rem}
 
 /* rarity tones */
-.tier-common{--tc:#888888}.tier-uncommon{--tc:#555555}.tier-rare{--tc:#2e2e2e}.tier-epic{--tc:#111111}.tier-legendary{--tc:#111111}
+.tier-common{--tc:#888888}.tier-uncommon{--tc:#555555}.tier-rare{--tc:#2e2e2e}.tier-ultra{--tc:#111111}
 [data-theme="dark"] .tier-common{--tc:#52525b}
 [data-theme="dark"] .tier-uncommon{--tc:#7e22ce}
 [data-theme="dark"] .tier-rare{--tc:#9333ea}
-[data-theme="dark"] .tier-epic{--tc:#a855f7}
-[data-theme="dark"] .tier-legendary{--tc:#c084fc}
+[data-theme="dark"] .tier-ultra{--tc:#c084fc}
 
 .pet-pop[class*="tier-"]{border-color:var(--tc)}
 .pet-pop .tier-label{color:var(--tc)}
