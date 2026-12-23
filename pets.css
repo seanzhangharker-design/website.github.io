@@ -1,4 +1,4 @@
-/* pets.css — minimalist bottom-right pet RNG widget (Light & Dark) */
+/* pets.css — minimalist bottom-right Mythical Creature RNG (Light & Dark) */
 .pets{position:fixed;right:20px;bottom:20px;z-index:58;display:flex;align-items:center;gap:8px}
 .pet-btn{
   background:var(--bg);
@@ -15,14 +15,12 @@
 .pet-roll{border-color:var(--line-strong)}
 .pet-roll:hover{background:var(--accent);color:var(--accent-fg)}
 
-.pet-friend{display:none!important}
-
-/* result popup + collection */
+/* result popup + compendium */
 .pet-pop,.pet-book{
   position:absolute;
   right:0;
   bottom:calc(100% + 10px);
-  width:264px;
+  width:274px;
   background:var(--bg);
   color:var(--fg);
   border:1px solid var(--line-strong);
@@ -30,16 +28,18 @@
   text-align:center;
   animation:popin .25s ease-out;
 }
-.pet-book{width:284px;text-align:left}
+.pet-book{width:296px;text-align:left}
 @keyframes popin{from{transform:translateY(8px);opacity:0}}
-.pet-pop h4,.pet-book h4{font-size:1.05rem;font-weight:600;margin:4px 0}
+.pet-pop h4,.pet-book h4{font-size:1.02rem;font-weight:600;margin:4px 0 2px}
 .pet-pop .small,.pet-book .small{font-size:.74rem;color:var(--muted);margin:4px 0}
-.reel{font-size:2.8rem;line-height:1.1;height:3.2rem}
-.reel.big{font-size:3.8rem;height:4.4rem;animation:landpet .45s cubic-bezier(.3,1.5,.5,1)}
-@keyframes landpet{from{transform:scale(.4)}}
+.hab-tag{font-size:.66rem;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.reel{height:78px;display:grid;place-items:center}
+.reel.big{height:92px;animation:landpet .45s cubic-bezier(.3,1.5,.5,1)}
+.reel .cr-svg{display:block}
+@keyframes landpet{from{transform:scale(.45) translateY(10px)}}
 .pet-pop.rolling .reel{animation:shake .14s infinite}
 @keyframes shake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
-.tier-label{font-size:.7rem;font-weight:600;letter-spacing:.12em}
+.tier-label{font-size:.68rem;font-weight:600;letter-spacing:.12em}
 .pet-actions{display:flex;gap:8px;justify-content:center;margin-top:12px}
 .pet-actions .btn{padding:6px 11px;font-size:.72rem}
 
@@ -60,19 +60,22 @@
   aspect-ratio:1;
   display:grid;
   place-items:center;
-  font-size:1.55rem;
   background:var(--bg);
   color:var(--fg);
   border:1px solid var(--tc,var(--line));
   cursor:pointer;
-  padding:0;
-  transition:transform .15s;
+  padding:4px;
+  transition:transform .15s,border-color .15s;
 }
-.pet-cell.locked{opacity:.35;cursor:default;filter:grayscale(1);border-style:dashed}
+.pet-cell .cr-svg{width:100%;height:100%}
+.pet-cell.locked{opacity:.32;cursor:default;border-style:dashed;font-size:1rem;color:var(--muted)}
 .pet-cell.on{outline:2px solid var(--line-strong);outline-offset:1px}
-.pet-cell i{position:absolute;right:3px;bottom:1px;font:500 .6rem "IBM Plex Mono",monospace;font-style:normal}
+.pet-cell i{position:absolute;right:3px;bottom:1px;font:500 .58rem "IBM Plex Mono",monospace;font-style:normal}
 .pet-cell:not(.locked):hover{transform:scale(1.06)}
 .odds{font-size:.64rem!important}
 
-@media(max-width:640px){.pet-pop,.pet-book{width:min(264px,86vw)}}
+/* always show open eyes in UI thumbnails */
+.pet-pop .eyes-closed,.pet-book .eyes-closed{opacity:0}
+
+@media(max-width:640px){.pet-pop,.pet-book{width:min(274px,88vw)}}
 @media(prefers-reduced-motion:reduce){.pet-pop,.pet-book,.reel{animation:none!important}}

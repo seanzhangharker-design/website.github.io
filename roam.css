@@ -1,14 +1,161 @@
-/* roam.css — free-roaming pet + minimal effects */
-#roamPet{position:fixed;left:0;top:0;width:46px;height:46px;z-index:57;cursor:pointer;will-change:transform;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+/* =========================================================
+   roam.css — 3D Mythical Companion Animations & Minimal Trails
+   ========================================================= */
+#roamPet{
+  position:fixed;
+  left:0;
+  top:0;
+  width:72px;
+  height:72px;
+  z-index:57;
+  cursor:pointer;
+  will-change:transform;
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:manipulation;
+}
 #roamPet[hidden]{display:none}
-.rp-trick,.rp-face{width:46px;height:46px;display:grid;place-items:center;font-size:2rem;line-height:1}
-.rp-face{filter:drop-shadow(0 2px 2px rgba(0,0,0,.15))}
-[data-theme="dark"] .rp-face{filter:drop-shadow(0 0 8px rgba(168,85,247,.35))}
 
-.rp-fx{position:fixed;z-index:57;pointer-events:none;transform:translate(-50%,-50%);opacity:0;font-weight:600;font-family:"IBM Plex Mono",monospace;color:var(--fg);white-space:nowrap}
+/* Grounded 3D floor shadow */
+.rp-shadow{
+  position:absolute;
+  left:50%;
+  bottom:3px;
+  width:46px;
+  height:11px;
+  transform:translateX(-50%);
+  border-radius:50%;
+  background:radial-gradient(ellipse,rgba(17,17,17,.26) 0%,rgba(17,17,17,0) 72%);
+  transition:transform .45s ease,opacity .45s ease;
+  pointer-events:none;
+}
+[data-theme="dark"] .rp-shadow{
+  background:radial-gradient(ellipse,rgba(168,85,247,.38) 0%,rgba(168,85,247,0) 72%);
+}
+
+.rp-lift{
+  width:72px;
+  height:72px;
+  transition:transform .55s cubic-bezier(.3,1.2,.4,1);
+}
+.rp-tilt{
+  width:72px;
+  height:72px;
+  transition:transform .22s ease-out;
+  transform-style:preserve-3d;
+}
+.rp-trick,.rp-face{
+  width:72px;
+  height:72px;
+  display:grid;
+  place-items:center;
+}
+.rp-face{transition:transform .16s ease}
+.rp-face .cr-svg{width:66px;height:66px;overflow:visible}
+
+/* Eyes open vs sleeping */
+#roamPet .eyes-closed{opacity:0;transition:opacity .3s}
+#roamPet .eyes-open{opacity:1;transition:opacity .3s}
+#roamPet[data-state="rest"] .eyes-open,
+#roamPet[data-state="sleep"] .eyes-open{opacity:0}
+#roamPet[data-state="rest"] .eyes-closed,
+#roamPet[data-state="sleep"] .eyes-closed{opacity:1}
+
+/* Articulated transform origins */
+#roamPet .wings{transform-box:fill-box;transform-origin:20% 70%;transition:transform .45s ease}
+#roamPet .wing-b{transform-box:fill-box;transform-origin:15% 80%}
+#roamPet .wing-f{transform-box:fill-box;transform-origin:15% 80%}
+#roamPet .legs{transform-box:fill-box;transform-origin:50% 0;transition:transform .45s ease}
+#roamPet .leg-f,#roamPet .leg-b{transform-box:fill-box;transform-origin:50% 10%}
+#roamPet .tail{transform-box:fill-box;transform-origin:15% 50%}
+#roamPet .torso{transform-box:fill-box;transform-origin:50% 60%}
+
+/* ---------- IDLE ---------- */
+#roamPet[data-state="idle"] .torso{animation:rpBreathe 2.8s ease-in-out infinite}
+#roamPet[data-state="idle"][data-habitat="sky"] .rp-lift{transform:translateY(-9px)}
+#roamPet[data-state="idle"][data-habitat="sky"] .rp-shadow{transform:translateX(-50%) scale(.78);opacity:.65}
+#roamPet[data-state="idle"][data-habitat="sky"] .wing-b{animation:rpFlapSlow 1.4s ease-in-out infinite}
+#roamPet[data-state="idle"][data-habitat="sky"] .wing-f{animation:rpFlapSlow 1.4s ease-in-out .12s infinite}
+#roamPet[data-state="idle"][data-habitat="sea"] .tail{animation:rpSwimSlow 2s ease-in-out infinite}
+#roamPet[data-state="idle"][data-habitat="land"] .tail{animation:rpWag 2.2s ease-in-out infinite}
+
+/* ---------- MOVING: LAND (RUN / BOUND) ---------- */
+#roamPet[data-state="moving"][data-habitat="land"] .leg-f{animation:rpStrideA .24s ease-in-out infinite alternate}
+#roamPet[data-state="moving"][data-habitat="land"] .leg-b{animation:rpStrideB .24s ease-in-out infinite alternate}
+#roamPet[data-state="moving"][data-habitat="land"] .tail{animation:rpWag .35s ease-in-out infinite}
+#roamPet[data-state="moving"][data-id="slime"] .torso{animation:rpJelly .32s ease-in-out infinite}
+
+/* ---------- MOVING: SEA (SWIM) ---------- */
+#roamPet[data-state="moving"][data-habitat="sea"] .tail{animation:rpSwimFast .34s ease-in-out infinite}
+#roamPet[data-state="moving"][data-habitat="sea"] .torso{animation:rpUndulate .6s ease-in-out infinite}
+
+/* ---------- MOVING: SKY (FLY) ---------- */
+#roamPet[data-state="moving"][data-habitat="sky"] .rp-lift{transform:translateY(-20px)}
+#roamPet[data-state="moving"][data-habitat="sky"] .rp-shadow{transform:translateX(-50%) scale(.58);opacity:.38}
+#roamPet[data-state="moving"][data-habitat="sky"] .wing-b,
+#roamPet[data-state="trick"][data-habitat="sky"] .wing-b{animation:rpFlapFast .26s ease-in-out infinite}
+#roamPet[data-state="moving"][data-habitat="sky"] .wing-f,
+#roamPet[data-state="trick"][data-habitat="sky"] .wing-f{animation:rpFlapFast .26s ease-in-out .06s infinite}
+
+/* ---------- RESTING / LAYING DOWN & SLEEPING ---------- */
+#roamPet[data-state="rest"] .rp-lift,
+#roamPet[data-state="sleep"] .rp-lift{transform:translateY(8px) scale(1.07,.87)}
+#roamPet[data-state="rest"] .rp-shadow,
+#roamPet[data-state="sleep"] .rp-shadow{transform:translateX(-50%) scale(1.18);opacity:.95}
+#roamPet[data-state="rest"] .legs,
+#roamPet[data-state="sleep"] .legs{transform:translateY(-4px) scaleY(.55);transform-box:fill-box;transform-origin:50% 0;transition:transform .45s ease}
+#roamPet[data-state="rest"] .wings,
+#roamPet[data-state="sleep"] .wings{transform:rotate(18deg) scaleY(.82);transition:transform .5s ease}
+#roamPet[data-state="rest"] .torso,
+#roamPet[data-state="sleep"] .torso{animation:rpSleepBreathe 3.8s ease-in-out infinite}
+
+/* Keyframes */
+@keyframes rpBreathe{50%{transform:scale(1.03,.97) translateY(1px)}}
+@keyframes rpSleepBreathe{50%{transform:scale(1.05,.95) translateY(1.5px)}}
+@keyframes rpStrideA{from{transform:rotate(-28deg)}to{transform:rotate(28deg)}}
+@keyframes rpStrideB{from{transform:rotate(28deg)}to{transform:rotate(-28deg)}}
+@keyframes rpWag{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(10deg)}}
+@keyframes rpJelly{0%,100%{transform:scale(1.12,.88)}50%{transform:scale(.9,1.14)}}
+@keyframes rpSwimSlow{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
+@keyframes rpSwimFast{0%,100%{transform:rotate(-18deg) scaleX(.95)}50%{transform:rotate(18deg) scaleX(1.05)}}
+@keyframes rpUndulate{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes rpFlapSlow{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-16deg) scaleY(.88)}}
+@keyframes rpFlapFast{0%,100%{transform:rotate(10deg) scaleY(1.04)}50%{transform:rotate(-34deg) scaleY(.76)}}
+
+/* ---------- MINIMAL TEMPORARY TRAILS (River / Clouds / Dust) ---------- */
+.rp-trail{
+  position:fixed;
+  z-index:55;
+  pointer-events:none;
+  color:rgba(17,17,17,.45);
+}
+[data-theme="dark"] .rp-trail{color:rgba(168,85,247,.62)}
+.rp-trail.cloud{color:rgba(17,17,17,.38)}
+[data-theme="dark"] .rp-trail.cloud{color:rgba(168,85,247,.52)}
+.rp-trail svg{display:block;overflow:visible}
+
+.rp-fx{
+  position:fixed;
+  z-index:57;
+  pointer-events:none;
+  transform:translate(-50%,-50%);
+  opacity:0;
+  font-weight:600;
+  font-family:"IBM Plex Mono",monospace;
+  color:var(--fg);
+  white-space:nowrap;
+}
 [data-theme="dark"] .rp-fx{color:#c084fc}
-.rp-ping{position:fixed;z-index:56;pointer-events:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line-strong)}
-.rp-tongue{position:fixed;height:4px;margin-top:-2px;background:#e0566a;border-radius:3px;pointer-events:none;z-index:56;transform-origin:0 50%}
-.rp-moon{position:fixed;z-index:55;pointer-events:none;font-size:84px;line-height:1;opacity:0}
+.rp-ping{
+  position:fixed;
+  z-index:56;
+  pointer-events:none;
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  border:1px solid var(--line-strong);
+}
 
-@media(prefers-reduced-motion:reduce){#roamPet{transition:none}}
+@media(prefers-reduced-motion:reduce){
+  #roamPet, #roamPet *{animation:none!important;transition:none!important}
+}

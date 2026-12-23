@@ -1,38 +1,26 @@
 /* =========================================================
-   pets.js — bottom-right "Roll a Pet" RNG (gacha) with a saved collection
+   pets.js — bottom-right Mythical Creature RNG with saved collection
    Odds: Common 60% · Uncommon 25% · Rare 10% · Epic 4% · Legendary 1%
    ========================================================= */
 (() => {
-  const TIERS = [
-    { id: 'common', name: 'Common', w: 60 },
-    { id: 'uncommon', name: 'Uncommon', w: 25 },
-    { id: 'rare', name: 'Rare', w: 10 },
-    { id: 'epic', name: 'Epic', w: 4 },
-    { id: 'legendary', name: 'Legendary', w: 1 },
-  ];
-  const PETS = [
-    { id: 'corgi', e: '🐶', n: 'Boba the Corgi', t: 0, q: 'Wiggles at every math problem.' },
-    { id: 'cat', e: '🐱', n: 'Mochi', t: 0, q: 'Sleeps on the keyboard. Types in his sleep.' },
-    { id: 'hamster', e: '🐹', n: 'Nugget', t: 0, q: 'Runs 40 miles a night, goes nowhere.' },
-    { id: 'bunny', e: '🐰', n: 'Clover', t: 0, q: 'Hops to conclusions (correctly).' },
-    { id: 'frog', e: '🐸', n: 'Ribbit', t: 0, q: 'Leaps between topics.' },
-    { id: 'fox', e: '🦊', n: 'Ember', t: 1, q: 'Clever, quick, and a little sly.' },
-    { id: 'panda', e: '🐼', n: 'Bamboo', t: 1, q: 'Snack break at the top of the hour.' },
-    { id: 'penguin', e: '🐧', n: 'Waddles', t: 1, q: 'Dressed for the awards ceremony.' },
-    { id: 'owl', e: '🦉', n: 'Archimedes', t: 1, q: 'Stays up late for the hard problems.' },
-    { id: 'otter', e: '🦦', n: 'Pebble', t: 2, q: 'Holds hands while sleeping. Wholesome.' },
-    { id: 'octopus', e: '🐙', n: 'Inky', t: 2, q: 'Eight arms, eight practice sets.' },
-    { id: 'hedgehog', e: '🦔', n: 'Sonic', t: 2, q: 'Gotta solve fast.' },
-    { id: 'unicorn', e: '🦄', n: 'Stardust', t: 3, q: 'Sparkles when the answer is an integer.' },
-    { id: 'wolf', e: '🐺', n: 'Luna', t: 3, q: 'Howls at full-moon proofs.' },
-    { id: 'eagle', e: '🦅', n: 'Harker the Eagle', t: 4, q: 'Go Eagles! Soars over every defender.' },
-    { id: 'dragon', e: '🐉', n: 'Pi the Dragon', t: 4, q: 'Breathes 3.14159265… and never repeats.' },
-  ];
-  const byId = Object.fromEntries(PETS.map(p => [p.id, p]));
+  const { TIERS, LIST: PETS, byId, svg } = window.SZ_CREATURES;
+  const HAB_LABEL = { land: 'Land · Runs', sea: 'Sea · Swims', sky: 'Sky · Flies' };
 
   let S = { owned: {}, active: null, rolls: 0 };
-  try { S = Object.assign(S, JSON.parse(localStorage.getItem('sz-pets') || '{}')); } catch (e) {}
-  const save = () => { try { localStorage.setItem('sz-pets', JSON.stringify(S)); } catch (e) {} };
+  try {
+    const saved = JSON.parse(localStorage.getItem('sz-myth-pets') || 'null');
+    if (saved) S = Object.assign(S, saved);
+    else {
+      // Carry over dragon & roll count if returning from previous version
+      const old = JSON.parse(localStorage.getItem('sz-pets') || 'null');
+      if (old?.owned?.dragon) { S.owned.dragon = old.owned.dragon; S.active = 'dragon'; }
+      if (old?.rolls) S.rolls = old.rolls;
+    }
+  } catch (e) {}
+  // Sanitize in case of stale IDs
+  Object.keys(S.owned).forEach(k => { if (!byId[k]) delete S.owned[k]; });
+  if (S.active && !byId[S.active]) S.active = Object.keys(S.owned)[0] || null;
+  const save = () => { try { localStorage.setItem('sz-myth-pets', JSON.stringify(S)); } catch (e) {} };
 
   /* ---------- markup ---------- */
   const root = document.createElement('div');
@@ -40,43 +28,46 @@
   root.innerHTML = `
     <div class="pet-pop" id="petPop" hidden></div>
     <div class="pet-book mono" id="petBook" hidden></div>
-    <button class="pet-friend" id="petFriend" hidden aria-label="Your pet"></button>
-    <button class="pet-btn mono" id="petBookBtn" aria-label="Open pet collection" title="Collection">📖 <span id="petCount"></span></button>
-    <button class="pet-btn pet-roll mono" id="rollPet" title="Roll a random pet (P)">🎲 ROLL PET</button>`;
+    <button class="pet-btn mono" id="petBookBtn" aria-label="Open creature collection" title="Collection">📖 <span id="petCount"></span></button>
+    <button class="pet-btn pet-roll mono" id="rollPet" title="Summon a mythical creature (P)">✦ Summon</button>`;
   document.body.appendChild(root);
-  const pop = $('#petPop'), book = $('#petBook'), friend = $('#petFriend');
+  const pop = $('#petPop'), book = $('#petBook');
   const say = m => window.szSay && window.szSay(m);
 
   /* ---------- sound ---------- */
   const live = () => typeof ctx !== 'undefined' && ctx && soundOn;
-  const tick = () => live() && tone(master, 500 + Math.random() * 500, ctx.currentTime, .03, { type: 'square', vol: .02 });
+  const tick = () => live() && tone(master, 460 + Math.random() * 420, ctx.currentTime, .03, { type: 'sine', vol: .02 });
   function chime(tier) {
     if (!live()) return;
-    const notes = [72, 76, 79, 84, 88, 91], t = ctx.currentTime;
-    for (let i = 0; i < tier + 2; i++) tone(master, mtof(notes[i]), t + i * .09, .4, { type: 'triangle', vol: .07 });
+    const notes = [69, 72, 76, 81, 84, 88], t = ctx.currentTime;
+    for (let i = 0; i < tier + 2; i++) tone(master, mtof(notes[i]), t + i * .085, .45, { type: 'triangle', vol: .06 });
   }
 
   /* ---------- views ---------- */
   let lastPetId = null;
-  function renderFriend() {
-    const p = byId[S.active];
-    friend.hidden = true; // the roaming pet (roam.js) replaces the inline friend
-    window.szActivePet = p || null;
-    if ((p ? p.id : null) !== lastPetId) { lastPetId = p ? p.id : null; dispatchEvent(new CustomEvent('szpet', { detail: p || null })); }
+  function broadcast() {
+    const p = byId[S.active] || null;
+    window.szActivePet = p;
+    const id = p ? p.id : null;
+    if (id !== lastPetId) {
+      lastPetId = id;
+      dispatchEvent(new CustomEvent('szpet', { detail: p }));
+    }
   }
 
   function renderCount() { $('#petCount').textContent = Object.keys(S.owned).length + '/' + PETS.length; }
   function renderBook() {
     const odds = TIERS.map(t => `${t.name} ${t.w}%`).join(' · ');
-    book.innerHTML = `<h4>Pet collection</h4><div class="pet-grid">` + PETS.map(p => {
+    book.innerHTML = `<h4>Mythical Compendium</h4><div class="pet-grid">` + PETS.map(p => {
       const n = S.owned[p.id], tier = TIERS[p.t].id;
-      return n ? `<button class="pet-cell tier-${tier}${S.active === p.id ? ' on' : ''}" data-equip="${p.id}" title="${p.n} · ${TIERS[p.t].name} — click to equip"><span>${p.e}</span>${n > 1 ? `<i>×${n}</i>` : ''}</button>`
-               : `<div class="pet-cell locked" title="???"><span>❓</span></div>`;
-    }).join('') + `</div><p class="small">Rolls: ${S.rolls}</p><p class="small odds">${odds}</p>`;
+      return n
+        ? `<button class="pet-cell tier-${tier}${S.active === p.id ? ' on' : ''}" data-equip="${p.id}" title="${p.n} (${TIERS[p.t].name} · ${HAB_LABEL[p.h]}) — click to equip">${svg(p.id, 44)}${n > 1 ? `<i>×${n}</i>` : ''}</button>`
+        : `<div class="pet-cell locked" title="Undiscovered"><span>?</span></div>`;
+    }).join('') + `</div><p class="small">Summons: ${S.rolls} · Click anywhere to move · Space for trick</p><p class="small odds">${odds}</p>`;
   }
   const closeAll = () => { pop.hidden = true; book.hidden = true; };
 
-  /* ---------- the roll ---------- */
+  /* ---------- the summon roll ---------- */
   let busy = false;
   function pick() {
     let r = Math.random() * 100, ti = 0;
@@ -88,31 +79,33 @@
   function roll() {
     if (busy) return; busy = true; book.hidden = true;
     pop.hidden = false; pop.className = 'pet-pop rolling';
-    pop.innerHTML = `<div class="reel" id="reel">🎲</div><p class="mono small">rolling…</p>`;
+    pop.innerHTML = `<div class="reel" id="reel">${svg(PETS[0].id, 66)}</div><p class="mono small">summoning…</p>`;
     const reel = $('#reel'); let n = 0;
     const iv = setInterval(() => {
-      reel.textContent = PETS[Math.floor(Math.random() * PETS.length)].e; tick();
-      if (++n >= 14) { clearInterval(iv); land(); }
+      const randPet = PETS[Math.floor(Math.random() * PETS.length)];
+      reel.innerHTML = svg(randPet.id, 66);
+      tick();
+      if (++n >= 13) { clearInterval(iv); land(); }
     }, 85);
   }
   function land() {
     const p = pick(), tier = TIERS[p.t], isNew = !S.owned[p.id];
     S.rolls++; S.owned[p.id] = (S.owned[p.id] || 0) + 1;
-    if (!S.active) S.active = p.id;
-    save(); renderCount(); renderFriend();
+    S.active = p.id; // auto-equip newly summoned creature so user sees it right away
+    save(); renderCount(); broadcast();
     pop.className = 'pet-pop tier-' + tier.id;
     pop.innerHTML = `
-      <div class="reel big">${p.e}</div>
-      <p class="mono tier-label">${tier.name.toUpperCase()}${isNew ? ' · NEW!' : ' · ×' + S.owned[p.id]}</p>
+      <div class="reel big">${svg(p.id, 84)}</div>
+      <p class="mono tier-label">${tier.name.toUpperCase()}${isNew ? ' · NEW' : ' · ×' + S.owned[p.id]}</p>
       <h4>${p.n}</h4>
+      <p class="mono hab-tag">${HAB_LABEL[p.h]}</p>
       <p class="small">“${p.q}”</p>
       <div class="pet-actions">
-        <button class="btn mono" data-equip="${p.id}">${S.active === p.id ? 'Equipped ✓' : 'Equip'}</button>
-        <button class="btn mono" data-act="again">Roll again</button>
+        <button class="btn mono" data-equip="${p.id}">Active ✓</button>
+        <button class="btn ghost mono" data-act="again">Summon again</button>
       </div>`;
     chime(p.t);
-    if (p.t >= 2 && window.szBurst) window.szBurst(innerWidth - 110, innerHeight - 170, p.t * 12);
-    if (p.t === 4) say('✨ LEGENDARY! ' + p.n + ' joined the crew (1% odds)');
+    if (p.t === 4) say('Legendary summoned: ' + p.n + ' (1% odds)');
     busy = false;
   }
 
@@ -122,18 +115,12 @@
   root.addEventListener('click', e => {
     const eq = e.target.closest('[data-equip]');
     if (eq) {
-      S.active = eq.dataset.equip; save(); renderFriend();
-      const p = byId[S.active]; say(p.e + ' ' + p.n + ' is now following you!');
-      if (!book.hidden) renderBook(); else eq.textContent = 'Equipped ✓';
+      S.active = eq.dataset.equip; save(); broadcast();
+      const p = byId[S.active]; say(p.n + ' summoned — click anywhere or press Space');
+      if (!book.hidden) renderBook(); else eq.textContent = 'Active ✓';
     }
     if (e.target.closest('[data-act="again"]')) roll();
   });
-  friend.onclick = e => {
-    const p = byId[S.active]; if (!p) return;
-    friend.classList.remove('hop'); void friend.offsetWidth; friend.classList.add('hop');
-    window.szBurst && window.szBurst(e.clientX, e.clientY, 8);
-    say(p.e + ' ' + p.n + ': “' + p.q + '”');
-  };
   document.addEventListener('pointerdown', e => { if (!root.contains(e.target)) closeAll(); });
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea/i.test(e.target.tagName)) return;
@@ -141,5 +128,5 @@
     if (e.key === 'Escape') closeAll();
   });
 
-  renderCount(); renderFriend();
+  renderCount(); broadcast();
 })();
