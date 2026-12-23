@@ -200,7 +200,7 @@ function play(name) {
   current = st;
 }
 
-const DARK_MAP = { intro: 'darkLow', about: 'darkLow', honors: 'darkHigh', paragonx: 'darkHigh', research: 'darkHigh', basketball: 'darkLow', moments: 'darkLow', contact: 'darkLow' };
+const DARK_MAP = { intro: 'darkLow', about: 'darkLow', honors: 'darkHigh', paragonx: 'darkHigh', research: 'darkHigh', gallery: 'darkLow', contact: 'darkLow' };
 const soundFor = sec => isDark() ? (DARK_MAP[sec.id] || 'darkLow') : sec.dataset.sound;
 
 const soundBtn = $('#soundBtn');
@@ -276,30 +276,6 @@ $$('[data-lightbox]').forEach(fig => fig.addEventListener('click', () => {
 $('#copyEmail').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText('seanzhangharker@gmail.com'); say('Email copied'); }
   catch { say('seanzhangharker@gmail.com'); }
-});
-
-/* ---------- FREE THROW ---------- */
-let made = 0, tries = 0;
-$('#shoot').addEventListener('click', e => {
-  const ball = $('#ball'), r = e.target.getBoundingClientRect();
-  const make = Math.random() < .72;
-  tries++; if (make) made++;
-  if (!reduced) {
-    ball.animate([
-      { left: r.left + 'px', top: r.top + 'px', opacity: 1, transform: 'rotate(0)' },
-      { left: r.left + 120 + 'px', top: r.top - 220 + 'px', opacity: 1, transform: 'rotate(360deg)', offset: .5 },
-      { left: r.left + (make ? 240 : 280) + 'px', top: r.top - (make ? 50 : 140) + 'px', opacity: 0, transform: 'rotate(720deg)' }
-    ], { duration: 950, easing: 'ease-in-out' });
-  }
-  setTimeout(() => {
-    $('#made').textContent = made; $('#tries').textContent = tries;
-    e.target.textContent = make ? 'Swish! Again? 🏀' : 'Clank. Again? 🏀';
-    if (ctx && soundOn) {
-      const t = ctx.currentTime;
-      if (make) { tone(master, 1200, t, .25, { vol: .04 }); tone(master, 1600, t + .08, .3, { vol: .035 }); }
-      else tone(master, 180, t, .35, { type: 'square', vol: .05 });
-    }
-  }, reduced ? 0 : 750);
 });
 
 /* ---------- KEYBOARD SHORTCUTS ---------- */
