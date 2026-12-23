@@ -214,7 +214,7 @@ function play(name) {
   current = st;
 }
 
-const DARK_MAP = { home: 'darkLow', about: 'darkLow', honors: 'darkHigh', paragonx: 'darkHigh', research: 'darkHigh', potw: 'darkHigh', playground: 'darkLow', gallery: 'darkLow', contact: 'darkLow' };
+const DARK_MAP = { home: 'darkLow', about: 'darkLow', honors: 'darkHigh', paragonx: 'darkHigh', research: 'darkHigh', potw: 'darkHigh', puzzles: 'darkHigh', gallery: 'darkLow', contact: 'darkLow' };
 const soundFor = sec => isDark() ? (DARK_MAP[sec.id] || 'darkLow') : (sec.dataset.sound || 'ambient');
 
 const soundBtn = $('#soundBtn');
@@ -286,12 +286,13 @@ $('#copyEmail').addEventListener('click', async () => {
   catch { say('seanzhangharker@gmail.com'); }
 });
 
-/* ---------- 10-DIGIT PI ENTRY GATE ---------- */
+/* ---------- 10-DIGIT PI ENTRY GATE (with 1-minute lockout on wrong input) ---------- */
 (() => {
   const gate = $('#piGate'), input = $('#piInput'), slots = $$('#piSlots i'), msg = $('#piMsg'), wrap = $('#piSlots');
   if (!gate || !input) return;
   const PI10 = '3141592653';
-  let unlocked = false;
+  const LOCK_KEY = 'sz-pi-lock';
+  let unlocked = false, lockTimer = 0;
 
   function renderSlots(digits, state = '') {
     slots.forEach((el, i) => {
@@ -300,18 +301,52 @@ $('#copyEmail').addEventListener('click', async () => {
       if (state === 'ok') el.classList.add('ok');
       else if (state === 'bad') el.classList.add(digits[i] === PI10[i] ? 'filled' : 'bad');
       else if (digits[i]) el.classList.add('filled');
-      else if (i === digits.length) el.classList.add('cur');
+      else if (i === digits.length && !input.disabled) el.classList.add('cur');
     });
   }
 
-  wrap.addEventListener('click', () => input.focus());
-  renderSlots('');
-  setTimeout(() => input.focus(), 60);
+  function startLockout(untilMs, badDigits = '') {
+    clearInterval(lockTimer);
+    input.disabled = true;
+    msg.classList.add('err');
+    if (badDigits) renderSlots(badDigits, 'bad');
+    else renderSlots('');
+
+    const tick = () => {
+      const rem = Math.ceil((untilMs - Date.now()) / 1000);
+      if (rem <= 0) {
+        clearInterval(lockTimer);
+        try { localStorage.removeItem(LOCK_KEY); } catch (e) {}
+        input.disabled = false;
+        input.value = '';
+        msg.classList.remove('err');
+        msg.textContent = '0 / 10 digits';
+        renderSlots('');
+        input.focus();
+        return;
+      }
+      const m = Math.floor(rem / 60), s = String(rem % 60).padStart(2, '0');
+      msg.textContent = `Wrong digits — locked out for ${m}:${s}`;
+    };
+    tick();
+    lockTimer = setInterval(tick, 250);
+  }
+
+  wrap.addEventListener('click', () => !input.disabled && input.focus());
+
+  // Resume existing 1-minute lockout if user refreshes during lockout
+  let savedLock = 0;
+  try { savedLock = +(localStorage.getItem(LOCK_KEY) || 0); } catch (e) {}
+  if (savedLock > Date.now()) {
+    startLockout(savedLock);
+  } else {
+    renderSlots('');
+    setTimeout(() => input.focus(), 60);
+  }
 
   input.addEventListener('input', () => {
-    if (unlocked) return;
+    if (unlocked || input.disabled) return;
     const digits = input.value.replace(/[^0-9]/g, '').slice(0, 10);
-    // Keep clean display formatting with optional decimal after first digit
     const formatted = digits.length > 1 ? digits[0] + '.' + digits.slice(1) : digits;
     if (input.value !== formatted) input.value = formatted;
 
@@ -324,6 +359,7 @@ $('#copyEmail').addEventListener('click', async () => {
 
     if (digits === PI10) {
       unlocked = true;
+      try { localStorage.removeItem(LOCK_KEY); } catch (e) {}
       renderSlots(digits, 'ok');
       msg.textContent = 'Correct — welcome.';
       const b = ensureSfx();
@@ -338,14 +374,14 @@ $('#copyEmail').addEventListener('click', async () => {
         setTimeout(() => gate.remove(), 500);
       }, 360);
     } else {
-      renderSlots(digits, 'bad');
-      msg.textContent = 'Not quite — try again.';
-      msg.classList.add('err');
+      const until = Date.now() + 60_000;
+      try { localStorage.setItem(LOCK_KEY, String(until)); } catch (e) {}
       wrap.classList.remove('shake');
       void wrap.offsetWidth;
       wrap.classList.add('shake');
       const b = ensureSfx();
-      if (b) tone(b, 190, ctx.currentTime, .18, { type: 'triangle', vol: .06 });
+      if (b) tone(b, 190, ctx.currentTime, .22, { type: 'triangle', vol: .06 });
+      startLockout(until, digits);
     }
   });
 })();

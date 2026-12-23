@@ -1,0 +1,99 @@
+/* =========================================================
+   puzzles.css — Minimalist Memory Puzzles (Light & Dark)
+   ========================================================= */
+.pz-tabs{display:inline-flex;border:1px solid var(--line);margin-bottom:20px}
+.pz-tab{
+  background:transparent;
+  color:var(--muted);
+  border:0;
+  border-right:1px solid var(--line);
+  padding:7px 15px;
+  font:500 .76rem "IBM Plex Mono",monospace;
+  cursor:pointer;
+  transition:background .15s,color .15s;
+}
+.pz-tab:last-child{border-right:0}
+.pz-tab:hover{color:var(--fg)}
+.pz-tab.active{background:var(--accent);color:var(--accent-fg)}
+
+.pz-panel{display:none}
+.pz-panel.active{display:block;animation:tabIn .22s ease-out}
+
+.pz-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+  border:1px solid var(--line);
+  padding:12px 16px;
+  margin-bottom:20px;
+  font-size:.8rem;
+}
+.pz-stats{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted)}
+.pz-stats strong{color:var(--fg);font-weight:600}
+[data-theme="dark"] .pz-stats strong{color:#c084fc}
+
+.pz-board-wrap{display:flex;flex-direction:column;align-items:center;gap:16px}
+.pz-status{min-height:1.4em;font-size:.82rem;color:var(--muted);text-align:center}
+
+/* Sequence & Pattern square grids */
+.pz-grid{
+  display:grid;
+  gap:10px;
+  width:min(340px,100%);
+  aspect-ratio:1;
+}
+.pz-grid.g3{grid-template-columns:repeat(3,1fr)}
+.pz-grid.g4{grid-template-columns:repeat(4,1fr)}
+.pz-grid.g5{grid-template-columns:repeat(5,1fr);width:min(380px,100%)}
+
+.pz-tile{
+  border:1px solid var(--line);
+  background:var(--bg);
+  color:var(--fg);
+  cursor:pointer;
+  transition:background .12s,border-color .12s,transform .12s;
+  font:600 1.1rem "IBM Plex Mono",monospace;
+  display:grid;
+  place-items:center;
+  padding:0;
+}
+.pz-tile:hover:not(:disabled){border-color:var(--line-strong)}
+.pz-tile:active:not(:disabled){transform:scale(.95)}
+.pz-tile.lit,.pz-tile.hit{
+  background:var(--accent);
+  color:var(--accent-fg);
+  border-color:var(--line-strong);
+}
+[data-theme="dark"] .pz-tile.lit,[data-theme="dark"] .pz-tile.hit{
+  box-shadow:0 0 18px rgba(168,85,247,.45);
+}
+.pz-tile.miss{border-color:#dc2626;background:rgba(220,38,38,.16)}
+
+/* Card Match 4x4 grid */
+.pz-cards{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:10px;
+  width:min(400px,100%);
+}
+.pz-card{
+  aspect-ratio:1;
+  border:1px solid var(--line);
+  background:var(--bg);
+  color:var(--fg);
+  cursor:pointer;
+  display:grid;
+  place-items:center;
+  font:600 1.6rem "IBM Plex Mono",monospace;
+  transition:border-color .15s,background .2s,color .2s,transform .15s;
+  position:relative;
+}
+.pz-card:hover:not(.flipped):not(.matched){border-color:var(--line-strong);transform:translateY(-2px)}
+.pz-card .dot{width:6px;height:6px;border-radius:50%;background:var(--line-strong);opacity:.3}
+.pz-card .sym{display:none}
+.pz-card.flipped,.pz-card.matched{border-color:var(--line-strong)}
+.pz-card.flipped .dot,.pz-card.matched .dot{display:none}
+.pz-card.flipped .sym,.pz-card.matched .sym{display:block}
+.pz-card.matched{background:var(--accent);color:var(--accent-fg);cursor:default}

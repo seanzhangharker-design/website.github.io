@@ -406,7 +406,7 @@
   }, { passive: true });
 
   /* ---------- CLICK / TAP ANYWHERE TO MOVE ---------- */
-  const UI = 'a,button,input,label,select,textarea,[data-lightbox],.pets,.topbar,.lightbox,.pg-station,.pg-controls,.pg-empty';
+  const UI = 'a,button,input,label,select,textarea,[data-lightbox],.pets,.topbar,.lightbox,#throwBall,.pz-tile,.pz-card';
   let lastMoveXp = 0;
   document.addEventListener('pointerdown', e => {
     if (!pet || busy || e.button > 0 || el.hidden || isLocked()) return;
@@ -724,32 +724,48 @@
     if (!e.detail.justEvolved) applyGrowth(true);
   });
   addEventListener('szevolve', e => playEvolution(e.detail.pet));
-  addEventListener('sztab', e => {
-    if (e.detail === 'playground') {
-      requestAnimationFrame(() => setArena($('#pgArena')));
-      return;
+  async function chaseBall(getTarget) {
+    if (!pet || busy || isLocked()) return false;
+    busy = true;
+    let caught = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const t = getTarget();
+      if (!t || !t.active) break;
+      await travel(t.x - SZ / 2, t.y - SZ * .65, { speed: 1.65 });
+      const now = getTarget();
+      if (!now || !now.active) break;
+      const c = C();
+      if (Math.hypot(now.x - c.x, now.y - c.y) < SZ * .95) {
+        caught = true;
+        setState('trick');
+        if (!reduced) {
+          await tAnim([
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.16,.86) translateY(-14px)', offset: .45 },
+            { transform: 'none' }
+          ], { duration: 360 });
+        }
+        break;
+      }
     }
-    setArena(null);
-    if (!pet || busy || reduced) return;
+    idleSince = performance.now(); setState('idle'); busy = false;
+    return caught;
+  }
+
+  addEventListener('sztab', () => {
+    if (!pet || busy || reduced || isLocked()) return;
     const x = clamp(px + rand(-180, 180), 28, innerWidth - SZ - 28);
     const y = clamp(rand(110, innerHeight - 190), 84, innerHeight - SZ - 96);
     travel(x, y, { speed: .95 });
   });
 
   window.SZ_ROAM = {
-    setArena,
-    setZone,
     travel,
-    doJumpPad,
-    doEat,
-    doDig,
+    chaseBall,
     doTrick: runTrick,
-    runSequence,
     isBusy: () => busy,
     fxAt,
-    playSplash: () => { const b = sfxBus(); if (b) playSplashBurst(b); },
   };
 
   if (window.szActivePet) setPet(window.szActivePet);
-  if (location.hash === '#playground') requestAnimationFrame(() => setArena($('#pgArena')));
 })();

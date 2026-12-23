@@ -165,6 +165,25 @@
 }
 [data-theme="dark"] .rp-evo-ring{border-color:#a855f7;box-shadow:0 0 24px rgba(168,85,247,.6)}
 
+/* Throwable tennis ball */
+#throwBall{
+  position:fixed;
+  left:0;
+  top:0;
+  width:38px;
+  height:38px;
+  z-index:58;
+  cursor:grab;
+  will-change:transform;
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:none;
+  filter:drop-shadow(0 4px 6px rgba(0,0,0,.22));
+}
+#throwBall.grabbing{cursor:grabbing;filter:drop-shadow(0 10px 14px rgba(0,0,0,.3))}
+#throwBall[hidden]{display:none}
+body.locked #throwBall{opacity:0;pointer-events:none}
+
 @media(prefers-reduced-motion:reduce){
   #roamPet, #roamPet *{animation:none!important;transition:none!important}
 }

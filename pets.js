@@ -52,6 +52,7 @@
   root.innerHTML = `
     <div class="pet-pop" id="petPop" hidden></div>
     <div class="pet-book mono" id="petBook" hidden></div>
+    <button class="pet-btn mono" id="ballBtn" aria-label="Throw a ball for your dog" title="Spawn / throw tennis ball (B)">🎾 Ball</button>
     <button class="pet-btn mono" id="petBookBtn" aria-label="Open dog collection" title="Collection">📖 <span id="petCount"></span></button>
     <button class="pet-btn pet-roll mono" id="rollPet" title="Adopt a random dog (P)">🐾 Adopt Dog</button>`;
   document.body.appendChild(root);
@@ -106,7 +107,7 @@
       const name = st.evolved ? p.en : p.n;
       const badge = st.evolved ? `<b class="ev-star" title="Fully Grown">✦</b>` : '';
       return `<button class="pet-cell tier-${tier}${S.active === p.id ? ' on' : ''}${st.evolved ? ' is-evolved' : ''}" data-equip="${p.id}" title="${name} (${TIERS[p.t].name} · ${st.label}) — click to equip">${render(p.id, 56, st.evolved)}${badge}${n > 1 ? `<i>×${n}</i>` : ''}</button>`;
-    }).join('') + `</div><p class="small">Rolls: ${S.rolls} · Visit Playground to feed &amp; train</p><p class="small odds">${odds}</p>`;
+    }).join('') + `</div><p class="small">Rolls: ${S.rolls} · Throw the ball or press Space to grow</p><p class="small odds">${odds}</p>`;
   }
   const closeAll = () => { pop.hidden = true; book.hidden = true; };
 
@@ -145,7 +146,7 @@
       <h4>${displayName(p)}</h4>
       <p class="small">“${displayQuote(p)}”</p>
       <div class="pet-actions">
-        <button class="btn mono" data-act="play">Playground</button>
+        <button class="btn mono" data-act="ball">🎾 Throw Ball</button>
         <button class="btn ghost mono" data-act="again">Adopt again</button>
       </div>`;
     chime(p.t);
@@ -155,19 +156,19 @@
 
   /* ---------- events ---------- */
   $('#rollPet').onclick = roll;
+  $('#ballBtn').onclick = () => window.SZ_BALL && window.SZ_BALL.toss();
   $('#petBookBtn').onclick = () => { pop.hidden = true; renderBook(); book.hidden = !book.hidden; };
   root.addEventListener('click', e => {
     const eq = e.target.closest('[data-equip]');
     if (eq) {
       S.active = eq.dataset.equip; save(); broadcast(true);
-      const p = byId[S.active]; say(displayName(p) + ' is with you — visit Playground to feed & train');
+      const p = byId[S.active]; say(displayName(p) + ' is with you — click Ball to play fetch!');
       if (!book.hidden) renderBook();
     }
     if (e.target.closest('[data-act="again"]')) roll();
-    if (e.target.closest('[data-act="play"]')) {
+    if (e.target.closest('[data-act="ball"]')) {
       closeAll();
-      const tab = document.querySelector('[data-tab="playground"]');
-      if (tab) tab.click();
+      window.SZ_BALL && window.SZ_BALL.toss();
     }
   });
   document.addEventListener('pointerdown', e => { if (!root.contains(e.target)) closeAll(); });
@@ -175,6 +176,7 @@
     if (document.body.classList.contains('locked')) return;
     if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea/i.test(e.target.tagName)) return;
     if (e.key.toLowerCase() === 'p') roll();
+    if (e.key.toLowerCase() === 'b') window.SZ_BALL && window.SZ_BALL.toss();
     if (e.key === 'Escape') closeAll();
   });
 
