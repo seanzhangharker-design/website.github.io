@@ -99,7 +99,7 @@
   }, { passive: true });
 
   /* ---------- click / tap: run to that spot ---------- */
-  const UI = 'a,button,input,label,select,textarea,.dial,.pets,.topbar,.help,.lightbox,.to-top,.power';
+  const UI = 'a,button,input,label,select,textarea,[data-lightbox],.pets,.topbar,.lightbox';
   document.addEventListener('pointerdown', e => {
     if (!pet || busy || e.button > 0 || el.hidden) return;
     if (e.target.closest(UI)) return;

@@ -3,269 +3,211 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sean Zhang — Now Broadcasting from San Jose</title>
-<meta name="description" content="Sean Zhang — San Jose, CA. Math competitor, researcher, ParagonX founder, hooper.">
+<title>Sean Zhang — San Jose, CA</title>
+<meta name="description" content="Sean Zhang — San Jose, CA. Student, math competitor, researcher, ParagonX teacher, basketball player.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@500&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="space.css">
 <link rel="stylesheet" href="pets.css">
 <link rel="stylesheet" href="roam.css">
-<script>try{var t=localStorage.getItem('sz-theme');if(t==='space')document.documentElement.dataset.theme='space';}catch(e){}</script>
+<script>try{var t=localStorage.getItem('sz-theme');if(t==='dark'||t==='space')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head>
 <body>
-<canvas id="stars" aria-hidden="true"></canvas>
-<div class="cockpit space-only" aria-hidden="true"></div>
-<div class="hud mono space-only" id="hud" aria-hidden="true"><div><span>VELOCITY</span><b id="hudVel">0</b> km/s</div><div><span>DISTANCE</span><b id="hudDist">0.00</b> AU</div><div><span>HULL</span><b>100%</b></div><div class="hud-bar"><i id="hudBar"></i></div></div>
-<div class="grain"></div>
-<div class="tape-progress" aria-hidden="true"><div id="tapeFill"></div></div>
+<div class="progress" aria-hidden="true"><div id="progressFill"></div></div>
 
-<!-- Top bar: theme switch · San Jose clock · volume · help -->
-<header class="topbar" id="topbar">
-  <button id="themeToggle" class="theme-toggle" role="switch" aria-checked="false" aria-label="Switch between retro and space theme">
-    <span class="tt-label mono tt-retro">☀ RETRO</span>
-    <span class="tt-track"><i class="tt-thumb"></i></span>
-    <span class="tt-label mono tt-space">SPACE ☾</span>
-  </button>
-  <div class="tb-right mono">
-    <span class="sjclock" id="sjclock" title="Current time in San Jose, CA">SJ --:--</span>
-    <label class="vol" title="Volume">🔊<input id="vol" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Volume"></label>
-    <button id="helpBtn" class="tb-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">⌨</button>
+<header class="topbar">
+  <a href="#top" class="brand">Sean Zhang</a>
+  <nav class="nav" aria-label="Sections">
+    <a href="#about">About</a>
+    <a href="#honors">Honors</a>
+    <a href="#paragonx">ParagonX</a>
+    <a href="#research">Research</a>
+    <a href="#basketball">Basketball</a>
+    <a href="#moments">Moments</a>
+    <a href="#contact">Contact</a>
+  </nav>
+  <div class="controls">
+    <button id="soundBtn" class="ctrl mono" aria-pressed="false" title="Toggle ambient scroll sound (M)">♪ Sound</button>
+    <button id="themeToggle" class="theme-toggle mono" role="switch" aria-checked="false" aria-label="Switch between light and dark mode" title="Toggle Light / Dark (T)">
+      <span class="tt-opt tt-light">Light</span>
+      <span class="tt-track"><i class="tt-thumb"></i></span>
+      <span class="tt-opt tt-dark">Dark</span>
+    </button>
   </div>
 </header>
+
 <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
-<div class="help" id="help" hidden>
-  <div class="help-card mono">
-    <h3>Shortcuts</h3>
-    <p><kbd>J</kbd> next station &nbsp; <kbd>K</kbd> previous station</p>
-    <p><kbd>T</kbd> retro ⇄ space &nbsp; <kbd>M</kbd> mute</p>
-    <p><kbd>H</kbd> back to top &nbsp; <kbd>?</kbd> this panel &nbsp; <kbd>P</kbd> roll a pet</p>
-    <p><kbd>Space</kbd> pet trick &nbsp; click anywhere to move your pet</p>
-    <p class="small">Secrets: type <kbd>sean</kbd> · click the sun/planet · try ↑↑↓↓←→←→BA</p>
-    <button class="btn mono" id="helpClose">Got it</button>
-  </div>
-</div>
-<button id="toTop" class="to-top mono" aria-label="Back to top" hidden>↑</button>
 
-
-<!-- Power-on overlay -->
-<div id="power" class="power">
-  <div class="power-box">
-    <p class="mono small" data-sp="SZ-408 · STARSHIP · DEPARTING SAN JOSE, CA">SZ-408 · AM/FM RECEIVER · SAN JOSE, CA</p>
-    <button id="knob" class="knob" aria-label="Turn on the radio with sound"><span></span></button>
-    <p class="mono" data-sp="engage engines to begin <em>(sound on)</em>">turn the knob to tune in <em>(sound on)</em></p>
-    <button id="silent" class="link-btn mono small" data-sp="or drift in silence →">or enter in silence →</button>
-  </div>
-</div>
-
-<!-- Sticky radio dial -->
-<nav class="dial" id="dial" aria-label="Sections">
-  <div class="dial-track">
-    <span data-go="intro">88</span><span data-go="about">90</span><span data-go="honors">93</span><span data-go="paragonx">96</span><span data-go="research">99</span><span data-go="court">102</span><span data-go="sanjose">105</span><span data-go="signoff">108</span>
-    <div class="needle" id="needle"></div>
-  </div>
-  <div class="now mono"><span class="led" id="led"></span><span id="nowPlaying">STANDBY</span></div>
-  <button id="mute" class="mute mono" aria-label="Toggle sound">♪ ON</button>
-</nav>
-
-<main>
-  <!-- 01 INTRO with parallax San Jose skyline -->
-  <section id="intro" class="sec intro" data-station="vinyl" data-label="88.1 · WARMING UP">
-    <div class="scene" aria-hidden="true">
-      <div class="layer sun retro-only" data-speed="0.15" id="sun"></div>
-      <div class="layer nebula space-only" data-speed="0.1"></div>
-      <div class="layer planet space-only" data-speed="0.2" id="planet"><i class="ring"></i></div>
-      <div class="layer moon space-only" data-speed="0.4"></div>
-      <svg class="layer rocket space-only" data-speed="-0.5" viewBox="0 0 80 160" aria-hidden="true"><g><path class="wing" d="M28 70 L6 118 L26 108Z M52 70 L74 118 L54 108Z"/><path class="hull" d="M40 4 L52 40 L56 110 L24 110 L28 40Z"/><path class="win" d="M34 34 Q40 24 46 34 L44 46 H36Z"/><rect class="eng" x="30" y="110" width="20" height="8"/><path class="flame" d="M32 118 Q40 156 48 118Z"/></g></svg>
-      <svg class="layer hills far retro-only" data-speed="0.3" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 220 Q200 120 380 190 T760 160 T1100 120 T1440 180 V300 H0Z"/></svg>
-      <svg class="layer hills near retro-only" data-speed="0.5" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 260 Q240 190 480 240 T960 220 T1440 250 V300 H0Z"/></svg>
-      <svg class="layer palms retro-only" data-speed="0.7" viewBox="0 0 1440 400" preserveAspectRatio="xMidYMax slice">
-        <g class="palm" transform="translate(120 0)"><path d="M40 400 Q46 260 60 150" stroke-width="10" fill="none"/><path d="M60 150 q-60 -10 -90 30 M60 150 q60 -20 95 20 M60 150 q-30 -50 -80 -50 M60 150 q30 -55 85 -45 M60 150 q5 -60 -10 -80"/></g>
-        <g class="palm" transform="translate(1180 30) scale(.85)"><path d="M40 400 Q30 260 50 150" stroke-width="10" fill="none"/><path d="M50 150 q-60 -10 -90 30 M50 150 q60 -20 95 20 M50 150 q-30 -50 -80 -50 M50 150 q30 -55 85 -45 M50 150 q5 -60 -10 -80"/></g>
-        <g class="palm" transform="translate(1290 90) scale(.6)"><path d="M40 400 Q46 260 60 150" stroke-width="10" fill="none"/><path d="M60 150 q-60 -10 -90 30 M60 150 q60 -20 95 20 M60 150 q-30 -50 -80 -50 M60 150 q30 -55 85 -45"/></g>
-      </svg>
-    </div>
-    <div class="intro-text" data-speed="-0.2">
-      <p class="mono kicker">Side A · Track 01 · San Jose, CA</p>
-      <h1>Sean<br><span class="outline">Zhang</span></h1>
-      <p class="lede" data-sp="Mathlete. Researcher. Hooper.<br>Now cruising through the cosmos from San Jose.">Mathlete. Researcher. Hooper.<br>Broadcasting from San Jose — stay a while.</p>
-      <p class="mono scroll-hint" data-sp="▼ scroll to engage thrusters">▼ scroll to change the station</p>
+<main id="top">
+  <!-- Intro -->
+  <section id="intro" class="sec hero" data-sound="ambient" data-sound-label="Ambient">
+    <p class="eyebrow mono">San Jose, CA</p>
+    <h1>Sean Zhang</h1>
+    <p class="lede">Student at The Harker School. Competition math, research, ParagonX, and basketball.</p>
+    <div class="hero-actions">
+      <a class="btn" href="#about">About</a>
+      <a class="btn ghost" href="#contact">Contact</a>
     </div>
   </section>
 
-  <div class="marquee" aria-hidden="true"><div class="marquee-inner" data-dir="1">SAN JOSE ✦ MATH ✦ RESEARCH ✦ PARAGONX ✦ HOOPS ✦ 408 ✦ SAN JOSE ✦ MATH ✦ RESEARCH ✦ PARAGONX ✦ HOOPS ✦ 408 ✦</div></div>
-
-  <!-- 02 ABOUT -->
-  <section id="about" class="sec about" data-station="classical" data-label="90.3 · CLASSICAL">
-    <div class="grid">
-      <figure class="polaroid" style="--r:-4deg">
-        <div class="inner">
-          <div class="front"><img src="assets/img/mit.jpg" style="object-position:58% 60%" alt="Sean in front of the MIT dome at dusk" loading="lazy"><figcaption>Cambridge, at dusk</figcaption></div>
-          <div class="back"><p>A San Jose kid, a long way from home, and loving it.</p></div>
-        </div>
-      </figure>
-      <div class="text">
-        <p class="mono kicker">Track 02 · About</p>
+  <!-- About -->
+  <section id="about" class="sec" data-sound="classical" data-sound-label="Classical">
+    <p class="eyebrow mono">01 / About</p>
+    <div class="split">
+      <div class="prose">
         <h2>Hello, I'm Sean.</h2>
-        <p>I'm a student at <strong>The Harker School</strong> in San Jose, California. I love competition math, building things that help people, and games that come down to the last possession.</p>
-        <p class="type mono" id="typer" data-words="mathlete.|researcher.|point guard.|teacher at ParagonX.|San Jose native."></p>
-        <p class="hint mono small">✎ tip: click a polaroid to flip it</p>
+        <p>I'm a student at <strong>The Harker School</strong> in San Jose, California. I enjoy competition math, building practical hardware and software projects, teaching younger students, and competing on the basketball court.</p>
+        <p class="muted mono small">San Jose, California</p>
       </div>
+      <figure class="photo" data-lightbox>
+        <img src="assets/img/mit.jpg" style="object-position:58% 60%" alt="Sean Zhang" loading="lazy">
+      </figure>
     </div>
   </section>
 
-  <!-- 03 HONORS -->
-  <section id="honors" class="sec honors" data-station="jazz" data-label="93.1 · HALL OF FAME JAZZ">
-    <p class="mono kicker center">Track 03 · Honors &amp; Awards</p>
-    <h2 class="center slide-in">The trophy shelf.</h2>
-    <div class="awards">
-      <article class="award" style="--r:-2deg">
-        <div class="medal">🏅</div>
+  <!-- Honors & Awards -->
+  <section id="honors" class="sec" data-sound="jazz" data-sound-label="Jazz">
+    <p class="eyebrow mono">02 / Honors &amp; Awards</p>
+    <h2>Honors</h2>
+    <div class="cards three">
+      <article class="card">
+        <span class="card-meta mono">2026</span>
         <h3>BMT Top 10</h3>
-        <p class="mono small">Berkeley Math Tournament · 2026</p>
-        <p>Top 10 overall in the General Test out of <b class="count" data-to="1930">0</b> competitors at the world's largest in-person math competition.</p>
+        <p>Top 10 overall in the General Test out of <strong class="count" data-to="1930">1,930</strong> participants at the Berkeley Math Tournament.</p>
       </article>
-      <article class="award" style="--r:1.5deg">
-        <div class="medal">∑</div>
-        <h3><span class="count" data-to="2">0</span>× AIME Qualifier</h3>
-        <p class="mono small">Mathematical Association of America</p>
+      <article class="card">
+        <span class="card-meta mono">MAA</span>
+        <h3><span class="count" data-to="2">2</span>× AIME Qualifier</h3>
         <p>Qualified twice for the American Invitational Mathematics Examination through the AMC.</p>
       </article>
-      <article class="award" style="--r:-1deg">
-        <div class="medal">{ }</div>
+      <article class="card">
+        <span class="card-meta mono">USACO</span>
         <h3>USACO Silver</h3>
-        <p class="mono small">USA Computing Olympiad</p>
-        <p>Promoted to the Silver division of the national algorithmic programming olympiad.</p>
+        <p>Promoted to the Silver division of the USA Computing Olympiad.</p>
       </article>
     </div>
-    <figure class="polaroid wide" style="--r:2deg">
-      <div class="inner">
-        <div class="front"><img src="assets/img/bmt.png" style="object-position:50% 70%" alt="Berkeley Math Tournament 2026 award winners on stage" loading="lazy"><figcaption>BMT 2026 · UC Berkeley</figcaption></div>
-        <div class="back"><p>On stage at Berkeley with the top finishers. Worth every practice problem.</p></div>
-      </div>
-    </figure>
-    <figure class="certificate" data-lightbox>
-      <img src="assets/img/bmt-certificate.png" alt="Berkeley Math Tournament 2026 certificate awarded to Sean Zhang, General Test" loading="lazy">
-      <figcaption class="mono small">Official certificate · BMT 2026 · click to enlarge</figcaption>
-    </figure>
-  </section>
-
-  <!-- 04 PARAGONX -->
-  <section id="paragonx" class="sec paragonx" data-station="classical" data-label="96.5 · PARAGONX PUBLIC RADIO">
-    <div class="px-wrap">
-      <p class="mono kicker">Track 04 · ParagonX</p>
-      <h2 class="px-title slide-in">Paragon<span>X</span></h2>
-      <p class="px-sub">A student-founded nonprofit making competition math accessible.</p>
-      <div class="px-cards">
-        <div class="px-card"><span class="mono">01</span><h4>Teach</h4><p>I lead lessons introducing students to math competitions — AMC, AIME, and beyond.</p></div>
-        <div class="px-card"><span class="mono">02</span><h4>Mentor</h4><p>Problem-solving strategies, practice sets, and the confidence to sit down at a hard test.</p></div>
-        <div class="px-card"><span class="mono">03</span><h4>Open doors</h4><p>Built by students, for students — so talent isn't limited by access.</p></div>
-      </div>
-      <div class="chalk mono" aria-hidden="true">a² + b² = c² &nbsp; ∑ 1/n² = π²/6 &nbsp; e^{iπ} + 1 = 0 &nbsp; C(n,k)</div>
+    <div class="media-row">
+      <figure class="photo square" data-lightbox>
+        <img src="assets/img/bmt.png" style="object-position:50% 70%" alt="BMT 2026 award winners on stage" loading="lazy">
+        <figcaption class="mono">BMT 2026</figcaption>
+      </figure>
+      <figure class="photo cert" data-lightbox>
+        <img src="assets/img/bmt-certificate.png" alt="Berkeley Math Tournament 2026 certificate awarded to Sean Zhang" loading="lazy">
+        <figcaption class="mono">BMT 2026 Certificate · Click to enlarge</figcaption>
+      </figure>
     </div>
   </section>
 
-  <!-- 05 RESEARCH -->
-  <section id="research" class="sec research" data-station="rain" data-label="99.7 · RAIN ON GLASS">
-    <p class="mono kicker center">Track 05 · Research</p>
-    <h2 class="center slide-in">Smart glasses for real-time<br>sign language translation.</h2>
-    <p class="center mono small">Sean Zhang &amp; Jeremy Zhang · 2026</p>
-    <div class="grid research-grid">
-      <div class="text">
-        <p>Roughly 250,000–500,000 people in the U.S. and Canada use ASL, yet existing translation tools like motion-tracking gloves are expensive and unwieldy. We built a portable, wearable alternative.</p>
-        <p>We trained a <b>CNN</b> on several thousand self-captured images of ASL vocabulary, quantized it with <b>TensorFlow Lite</b>, and deployed it on a <b>Raspberry Pi 4</b> with a camera, OLED display, and push button.</p>
+  <!-- ParagonX -->
+  <section id="paragonx" class="sec" data-sound="classical" data-sound-label="Classical">
+    <p class="eyebrow mono">03 / Nonprofit</p>
+    <h2>ParagonX</h2>
+    <p class="section-sub">A student-founded nonprofit focused on making competition math accessible.</p>
+    <div class="cards three">
+      <div class="card">
+        <span class="card-meta mono">01</span>
+        <h3>Teach</h3>
+        <p>Leading lessons introducing students to competition math — AMC, AIME, and problem-solving fundamentals.</p>
+      </div>
+      <div class="card">
+        <span class="card-meta mono">02</span>
+        <h3>Mentor</h3>
+        <p>Sharing problem-solving strategies, practice sets, and guidance for tackling challenging contests.</p>
+      </div>
+      <div class="card">
+        <span class="card-meta mono">03</span>
+        <h3>Access</h3>
+        <p>Built by students, for students — expanding math opportunities regardless of background.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Research -->
+  <section id="research" class="sec" data-sound="rain" data-sound-label="Rain">
+    <p class="eyebrow mono">04 / Research</p>
+    <h2>Smart Glasses for Real-Time Sign Language Translation</h2>
+    <p class="section-sub mono small">Sean Zhang &amp; Jeremy Zhang · 2026</p>
+    <div class="split research-split">
+      <div class="prose">
+        <p>Roughly 250,000–500,000 people in the U.S. and Canada use American Sign Language, yet existing tools like motion-tracking gloves are expensive and unwieldy. We built a portable, wearable alternative.</p>
+        <p>We trained a <strong>CNN</strong> on several thousand self-captured images of ASL vocabulary, quantized it with <strong>TensorFlow Lite</strong>, and deployed it on a <strong>Raspberry Pi 4</strong> with a camera, OLED display, and push button.</p>
         <div class="stats">
-          <div><b class="count" data-to="76.7" data-dec="1">0</b><span>% accuracy</span></div>
-          <div><b class="count" data-to="0.3" data-dec="1">0</b><span>sec latency</span></div>
-          <div><b class="count" data-to="12">0</b><span>ASL gestures</span></div>
+          <div><strong class="count" data-to="76.7" data-dec="1">76.7</strong><span class="mono">% accuracy</span></div>
+          <div><strong class="count" data-to="0.3" data-dec="1">0.3</strong><span class="mono">sec latency</span></div>
+          <div><strong class="count" data-to="12">12</strong><span class="mono">ASL gestures</span></div>
         </div>
-        <p class="mono small">Next: 3D hand-joint mapping &amp; temporal video analysis for full sentences.</p>
-        <div class="links left">
-          <a class="btn mono" href="assets/img/poster.png" target="_blank" rel="noopener">View poster ↗</a>
-          <a class="btn mono" href="assets/asl-abstract.pdf" target="_blank" rel="noopener">Read abstract ↗</a>
+        <p class="muted small">Future work focuses on 3D hand-joint mapping and temporal video analysis for full sentences.</p>
+        <div class="btn-row">
+          <a class="btn" href="assets/img/poster.png" target="_blank" rel="noopener">View poster ↗</a>
+          <a class="btn ghost" href="assets/asl-abstract.pdf" target="_blank" rel="noopener">Read abstract ↗</a>
         </div>
       </div>
-      <a class="poster" href="assets/img/poster.png" target="_blank" rel="noopener">
+      <figure class="photo cert" data-lightbox>
         <img src="assets/img/poster.png" alt="Research poster: Smart Glasses for Real Time Sign Language Translation" loading="lazy">
-        <span class="mono small">click to enlarge</span>
-      </a>
+        <figcaption class="mono">Poster · Click to enlarge</figcaption>
+      </figure>
     </div>
   </section>
 
-  <div class="marquee alt" aria-hidden="true"><div class="marquee-inner" data-dir="-1">GO EAGLES ✦ #20 ✦ GO EAGLES ✦ #20 ✦ GO EAGLES ✦ #20 ✦ GO EAGLES ✦ #20 ✦ GO EAGLES ✦ #20 ✦</div></div>
-
-  <!-- 06 COURT -->
-  <section id="court" class="sec court" data-station="jazz" data-label="102.3 · LATE-NIGHT JAZZ">
-    <div class="grid rev">
-      <div class="text">
-        <p class="mono kicker">Track 06 · On the Court</p>
-        <h2 class="slide-in">No. 20</h2>
-        <p>Harker Eagles basketball. Early practices, squeaky sneakers, and learning that the best plays usually aren't your own shot.</p>
+  <!-- Basketball -->
+  <section id="basketball" class="sec" data-sound="jazz" data-sound-label="Jazz">
+    <p class="eyebrow mono">05 / Basketball</p>
+    <div class="split">
+      <div class="prose">
+        <h2>No. 20</h2>
+        <p>Harker Eagles basketball in San Jose. Early practices, team defense, and learning that the best play is usually making the right pass.</p>
         <div class="hoop-game">
-          <button id="shoot" class="btn mono">Take a free throw 🏀</button>
-          <p class="mono small">made: <b id="made">0</b> / <b id="tries">0</b></p>
+          <button id="shoot" class="btn">Take a free throw 🏀</button>
+          <span class="mono small muted">made <strong id="made">0</strong> / <strong id="tries">0</strong></span>
         </div>
       </div>
-      <figure class="polaroid" style="--r:3deg">
-        <div class="inner">
-          <div class="front"><img src="assets/img/court.png" style="object-position:50% 25%" alt="Sean in a Harker #20 basketball jersey" loading="lazy"><figcaption>#20, Harker</figcaption></div>
-          <div class="back"><p>Media day. Trying very hard to look serious.</p></div>
-        </div>
+      <figure class="photo" data-lightbox>
+        <img src="assets/img/court.png" style="object-position:50% 25%" alt="Sean in a Harker #20 basketball jersey" loading="lazy">
+        <figcaption class="mono">#20 · Harker</figcaption>
       </figure>
     </div>
   </section>
 
-  <!-- 07 SAN JOSE / MOMENTS -->
-  <section id="sanjose" class="sec moments" data-station="summer" data-label="105.5 · SAN JOSE SUMMER FM">
-    <p class="mono kicker center">Track 07 · San Jose &amp; Moments</p>
-    <h2 class="center slide-in">The B-sides.</h2>
-    <p class="center hint mono small">drag them around · click to flip</p>
-    <div class="table">
-      <figure class="polaroid drag" style="--r:-6deg;left:2%;top:8%">
-        <div class="inner">
-          <div class="front"><img src="assets/img/carnival.jpg" style="object-position:88% 50%" alt="Sean in giant green sunglasses at a carnival" loading="lazy"><figcaption>Big glasses, bigger energy</figcaption></div>
-          <div class="back"><p>School carnival. Highly recommend the sunglasses.</p></div>
-        </div>
+  <!-- Moments -->
+  <section id="moments" class="sec" data-sound="ambient" data-sound-label="Ambient">
+    <p class="eyebrow mono">06 / Moments</p>
+    <h2>Photos</h2>
+    <div class="gallery">
+      <figure class="photo" data-lightbox>
+        <img src="assets/img/carnival.jpg" style="object-position:88% 50%" alt="Sean in green sunglasses at a school carnival" loading="lazy">
+        <figcaption class="mono">School carnival</figcaption>
       </figure>
-      <figure class="polaroid drag" style="--r:4deg;left:36%;top:0%">
-        <div class="inner">
-          <div class="front"><img src="assets/img/grad.png" style="object-position:55% 30%" alt="Sean in a white shirt and tie wearing a purple lei at graduation" loading="lazy"><figcaption>Graduation walk</figcaption></div>
-          <div class="back"><p>One chapter closes, a lei goes on.</p></div>
-        </div>
+      <figure class="photo" data-lightbox>
+        <img src="assets/img/grad.png" style="object-position:55% 30%" alt="Sean wearing a purple lei at graduation" loading="lazy">
+        <figcaption class="mono">Graduation</figcaption>
       </figure>
-      <figure class="polaroid drag" style="--r:-3deg;left:68%;top:12%">
-        <div class="inner">
-          <div class="front"><img src="assets/img/harvard.png" style="object-position:82% 55%" alt="Sean beside the John Harvard statue" loading="lazy"><figcaption>Harvard Yard</figcaption></div>
-          <div class="back"><p>Rubbing the shoe is for tourists. (I may have rubbed the shoe.)</p></div>
-        </div>
+      <figure class="photo" data-lightbox>
+        <img src="assets/img/harvard.png" style="object-position:82% 55%" alt="Sean on a summer visit" loading="lazy">
+        <figcaption class="mono">Summer</figcaption>
       </figure>
     </div>
-    <ul class="ticket mono center-block">
-      <li><span>FROM</span> San Jose, CA (408)</li>
-      <li><span>VIA</span> Berkeley · Boston · Cambridge</li>
-      <li><span>TO</span> somewhere new — always coming home to SJ</li>
-    </ul>
   </section>
 
-  <!-- 08 SIGN-OFF -->
-  <section id="signoff" class="sec signoff" data-station="vinyl" data-label="108.0 · SIGN-OFF">
-    <p class="mono kicker center">Track 08 · Sign-off</p>
-    <h2 class="center">Let's talk.</h2>
-    <div class="links">
-      <a class="btn mono" href="https://www.linkedin.com/in/sean-zhang-97093738a/" target="_blank" rel="noopener">LinkedIn ↗</a>
-      <a class="btn mono" href="mailto:seanzhangharker@gmail.com">Email ✉</a>
-      <button class="btn mono" id="copyEmail">Copy email ⧉</button>
+  <!-- Contact -->
+  <section id="contact" class="sec contact" data-sound="ambient" data-sound-label="Ambient">
+    <p class="eyebrow mono">07 / Contact</p>
+    <h2>Get in touch.</h2>
+    <p class="muted">Based in San Jose, CA.</p>
+    <div class="btn-row">
+      <a class="btn" href="https://www.linkedin.com/in/sean-zhang-97093738a/" target="_blank" rel="noopener">LinkedIn ↗</a>
+      <a class="btn ghost" href="mailto:seanzhangharker@gmail.com">seanzhangharker@gmail.com</a>
+      <button class="btn ghost" id="copyEmail">Copy email</button>
     </div>
-    <p class="mono small center fine">© <span id="yr"></span> Sean Zhang · <span data-sp="transmitted from San Jose, CA · safe travels, space cowboy">recorded live in San Jose, CA · thanks for listening</span></p>
   </section>
 </main>
 
-<div class="ball" id="ball">🏀</div>
+<footer class="footer mono small">
+  <span>© <span id="yr"></span> Sean Zhang</span>
+  <span>San Jose, CA</span>
+</footer>
+
+<div class="ball" id="ball" aria-hidden="true">🏀</div>
 <script src="script.js"></script>
-<script src="scroll.js"></script>
-<script src="features.js"></script>
 <script src="pets.js"></script>
 <script src="roam.js"></script>
 </body>
