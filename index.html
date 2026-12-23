@@ -13,20 +13,21 @@
 <script>try{var t=localStorage.getItem('sz-theme');if(t==='dark'||t==='space')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head>
 <body>
-<div class="progress" aria-hidden="true"><div id="progressFill"></div></div>
 
 <header class="topbar">
-  <a href="#top" class="brand">Sean Zhang</a>
-  <nav class="nav" aria-label="Sections">
-    <a href="#about">About</a>
-    <a href="#honors">Honors</a>
-    <a href="#paragonx">ParagonX</a>
-    <a href="#research">Research</a>
-    <a href="#gallery">Gallery</a>
-    <a href="#contact">Contact</a>
+  <a href="#home" data-tab="home" class="brand">Sean Zhang</a>
+  <nav class="nav" role="tablist" aria-label="Sections">
+    <a href="#home" data-tab="home" role="tab" aria-selected="true" class="active">Home</a>
+    <a href="#about" data-tab="about" role="tab" aria-selected="false">About</a>
+    <a href="#honors" data-tab="honors" role="tab" aria-selected="false">Honors</a>
+    <a href="#paragonx" data-tab="paragonx" role="tab" aria-selected="false">ParagonX</a>
+    <a href="#research" data-tab="research" role="tab" aria-selected="false">Research</a>
+    <a href="#potw" data-tab="potw" role="tab" aria-selected="false">POTW</a>
+    <a href="#gallery" data-tab="gallery" role="tab" aria-selected="false">Gallery</a>
+    <a href="#contact" data-tab="contact" role="tab" aria-selected="false">Contact</a>
   </nav>
   <div class="controls">
-    <button id="soundBtn" class="ctrl mono" aria-pressed="false" title="Toggle ambient scroll sound (M)">♪ Sound</button>
+    <button id="soundBtn" class="ctrl mono" aria-pressed="false" title="Toggle ambient sound (M)">♪ Sound</button>
     <button id="themeToggle" class="theme-toggle mono" role="switch" aria-checked="false" aria-label="Switch between light and dark mode" title="Toggle Light / Dark (T)">
       <span class="tt-opt tt-light">Light</span>
       <span class="tt-track"><i class="tt-thumb"></i></span>
@@ -38,24 +39,34 @@
 <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
 
 <main id="top">
-  <!-- Intro -->
-  <section id="intro" class="sec hero" data-sound="ambient" data-sound-label="Ambient">
+  <!-- HOME TAB -->
+  <section id="home" class="sec hero active" role="tabpanel" data-sound="ambient" data-sound-label="Ambient">
     <p class="eyebrow mono">San Jose, CA</p>
     <h1>Sean Zhang</h1>
     <p class="lede">Student at The Harker School. Competition math, research, and ParagonX.</p>
     <div class="hero-actions">
-      <a class="btn" href="#about">About</a>
-      <a class="btn ghost" href="#contact">Contact</a>
+      <a class="btn" href="#about" data-tab="about">About</a>
+      <a class="btn ghost" href="#potw" data-tab="potw">Problem of the Week</a>
+      <a class="btn ghost" href="#contact" data-tab="contact">Contact</a>
     </div>
+    <ul class="index-list">
+      <li><a href="#about" data-tab="about"><span class="mono">01</span><strong>About</strong><em>San Jose, CA · The Harker School</em></a></li>
+      <li><a href="#honors" data-tab="honors"><span class="mono">02</span><strong>Honors &amp; Awards</strong><em>BMT Top 10 · 2× AIME · USACO Silver</em></a></li>
+      <li><a href="#paragonx" data-tab="paragonx"><span class="mono">03</span><strong>ParagonX</strong><em>Student-founded math nonprofit</em></a></li>
+      <li><a href="#research" data-tab="research"><span class="mono">04</span><strong>Research</strong><em>Real-time ASL smart glasses</em></a></li>
+      <li><a href="#potw" data-tab="potw"><span class="mono">05</span><strong>Problem of the Week</strong><em>Weekly math challenge</em></a></li>
+      <li><a href="#gallery" data-tab="gallery"><span class="mono">06</span><strong>Gallery</strong><em>Photos</em></a></li>
+      <li><a href="#contact" data-tab="contact"><span class="mono">07</span><strong>Contact</strong><em>LinkedIn · Instagram · Email</em></a></li>
+    </ul>
   </section>
 
-  <!-- About -->
-  <section id="about" class="sec" data-sound="classical" data-sound-label="Classical">
+  <!-- ABOUT TAB -->
+  <section id="about" class="sec" role="tabpanel" data-sound="classical" data-sound-label="Classical">
     <p class="eyebrow mono">01 / About</p>
     <div class="split">
       <div class="prose">
         <h2>Hello, I'm Sean.</h2>
-        <p>I'm a student at <strong>The Harker School</strong> in San Jose, California. I enjoy competition math, building practical hardware and software projects, teaching younger students, and competing on the basketball court.</p>
+        <p>I'm a student at <strong>The Harker School</strong> in San Jose, California. I enjoy competition math, building practical hardware and software projects, teaching younger students, and staying curious.</p>
         <p class="muted mono small">San Jose, California</p>
       </div>
       <figure class="photo" data-lightbox>
@@ -64,19 +75,19 @@
     </div>
   </section>
 
-  <!-- Honors & Awards -->
-  <section id="honors" class="sec" data-sound="jazz" data-sound-label="Jazz">
+  <!-- HONORS TAB -->
+  <section id="honors" class="sec" role="tabpanel" data-sound="jazz" data-sound-label="Jazz">
     <p class="eyebrow mono">02 / Honors &amp; Awards</p>
     <h2>Honors</h2>
     <div class="cards three">
       <article class="card">
         <span class="card-meta mono">2026</span>
         <h3>BMT Top 10</h3>
-        <p>Top 10 overall in the General Test out of <strong class="count" data-to="1930">1,930</strong> participants at the Berkeley Math Tournament.</p>
+        <p>Top 10 overall in the General Test at the Berkeley Math Tournament.</p>
       </article>
       <article class="card">
         <span class="card-meta mono">MAA</span>
-        <h3><span class="count" data-to="2">2</span>× AIME Qualifier</h3>
+        <h3>2× AIME Qualifier</h3>
         <p>Qualified twice for the American Invitational Mathematics Examination through the AMC.</p>
       </article>
       <article class="card">
@@ -88,17 +99,15 @@
     <div class="media-row">
       <figure class="photo square" data-lightbox>
         <img src="assets/img/bmt.png" style="object-position:50% 70%" alt="BMT 2026 award winners on stage" loading="lazy">
-        <figcaption class="mono">BMT 2026</figcaption>
       </figure>
       <figure class="photo cert" data-lightbox>
         <img src="assets/img/bmt-certificate.png" alt="Berkeley Math Tournament 2026 certificate awarded to Sean Zhang" loading="lazy">
-        <figcaption class="mono">BMT 2026 Certificate · Click to enlarge</figcaption>
       </figure>
     </div>
   </section>
 
-  <!-- ParagonX -->
-  <section id="paragonx" class="sec" data-sound="classical" data-sound-label="Classical">
+  <!-- PARAGONX TAB -->
+  <section id="paragonx" class="sec" role="tabpanel" data-sound="classical" data-sound-label="Classical">
     <p class="eyebrow mono">03 / Nonprofit</p>
     <h2>ParagonX</h2>
     <p class="section-sub">A student-founded nonprofit focused on making competition math accessible.</p>
@@ -121,20 +130,15 @@
     </div>
   </section>
 
-  <!-- Research -->
-  <section id="research" class="sec" data-sound="rain" data-sound-label="Rain">
+  <!-- RESEARCH TAB -->
+  <section id="research" class="sec" role="tabpanel" data-sound="rain" data-sound-label="Rain">
     <p class="eyebrow mono">04 / Research</p>
     <h2>Smart Glasses for Real-Time Sign Language Translation</h2>
     <p class="section-sub mono small">Sean Zhang &amp; Jeremy Zhang · 2026</p>
     <div class="split research-split">
       <div class="prose">
-        <p>Roughly 250,000–500,000 people in the U.S. and Canada use American Sign Language, yet existing tools like motion-tracking gloves are expensive and unwieldy. We built a portable, wearable alternative.</p>
-        <p>We trained a <strong>CNN</strong> on several thousand self-captured images of ASL vocabulary, quantized it with <strong>TensorFlow Lite</strong>, and deployed it on a <strong>Raspberry Pi 4</strong> with a camera, OLED display, and push button.</p>
-        <div class="stats">
-          <div><strong class="count" data-to="76.7" data-dec="1">76.7</strong><span class="mono">% accuracy</span></div>
-          <div><strong class="count" data-to="0.3" data-dec="1">0.3</strong><span class="mono">sec latency</span></div>
-          <div><strong class="count" data-to="12">12</strong><span class="mono">ASL gestures</span></div>
-        </div>
+        <p>Existing American Sign Language translation tools like motion-tracking gloves are often expensive and unwieldy. We built a portable, wearable alternative.</p>
+        <p>We trained a <strong>Convolutional Neural Network (CNN)</strong> on self-captured images of ASL vocabulary, quantized it with <strong>TensorFlow Lite</strong>, and deployed it on a <strong>Raspberry Pi 4</strong> with a camera module, OLED display, and push button for real-time translation.</p>
         <p class="muted small">Future work focuses on 3D hand-joint mapping and temporal video analysis for full sentences.</p>
         <div class="btn-row">
           <a class="btn" href="assets/img/poster.png" target="_blank" rel="noopener">View poster ↗</a>
@@ -143,38 +147,55 @@
       </div>
       <figure class="photo cert" data-lightbox>
         <img src="assets/img/poster.png" alt="Research poster: Smart Glasses for Real Time Sign Language Translation" loading="lazy">
-        <figcaption class="mono">Poster · Click to enlarge</figcaption>
       </figure>
     </div>
   </section>
 
-  <!-- Gallery -->
-  <section id="gallery" class="sec" data-sound="ambient" data-sound-label="Ambient">
-    <p class="eyebrow mono">05 / Gallery</p>
+  <!-- PROBLEM OF THE WEEK TAB -->
+  <section id="potw" class="sec" role="tabpanel" data-sound="classical" data-sound-label="Classical">
+    <p class="eyebrow mono">05 / Problem of the Week</p>
+    <h2>Problem of the Week</h2>
+    <p class="section-sub">A weekly competition math problem curated by Sean Zhang.</p>
+
+    <article class="potw-card">
+      <div class="potw-head mono small">
+        <span>WEEK 01</span>
+        <span class="muted">COMING SOON</span>
+      </div>
+      <div class="potw-body">
+        <p class="muted">This week's problem will be posted here soon. Check back shortly.</p>
+      </div>
+    </article>
+
+    <div class="potw-archive">
+      <p class="eyebrow mono">Archive</p>
+      <p class="muted small">Past problems and solutions will appear here each week.</p>
+    </div>
+  </section>
+
+  <!-- GALLERY TAB -->
+  <section id="gallery" class="sec" role="tabpanel" data-sound="ambient" data-sound-label="Ambient">
+    <p class="eyebrow mono">06 / Gallery</p>
     <h2>Gallery</h2>
     <div class="gallery">
       <figure class="photo" data-lightbox>
-        <img src="assets/img/court.png" style="object-position:50% 25%" alt="Sean in a Harker #20 basketball jersey" loading="lazy">
-        <figcaption class="mono">#20 · Harker</figcaption>
+        <img src="assets/img/court.png" style="object-position:50% 25%" alt="Sean in a Harker #20 jersey" loading="lazy">
       </figure>
       <figure class="photo" data-lightbox>
         <img src="assets/img/carnival.jpg" style="object-position:88% 50%" alt="Sean in green sunglasses at a school carnival" loading="lazy">
-        <figcaption class="mono">School carnival</figcaption>
       </figure>
       <figure class="photo" data-lightbox>
         <img src="assets/img/grad.png" style="object-position:55% 30%" alt="Sean wearing a purple lei at graduation" loading="lazy">
-        <figcaption class="mono">Graduation</figcaption>
       </figure>
       <figure class="photo" data-lightbox>
-        <img src="assets/img/harvard.png" style="object-position:82% 55%" alt="Sean on a summer visit" loading="lazy">
-        <figcaption class="mono">Summer</figcaption>
+        <img src="assets/img/harvard.png" style="object-position:82% 55%" alt="Sean outdoors" loading="lazy">
       </figure>
     </div>
   </section>
 
-  <!-- Contact -->
-  <section id="contact" class="sec contact" data-sound="ambient" data-sound-label="Ambient">
-    <p class="eyebrow mono">06 / Contact</p>
+  <!-- CONTACT TAB -->
+  <section id="contact" class="sec contact" role="tabpanel" data-sound="ambient" data-sound-label="Ambient">
+    <p class="eyebrow mono">07 / Contact</p>
     <h2>Get in touch.</h2>
     <p class="muted">Based in San Jose, CA.</p>
     <div class="btn-row">

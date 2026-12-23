@@ -20,21 +20,21 @@
   position:absolute;
   right:0;
   bottom:calc(100% + 10px);
-  width:274px;
+  width:296px;
   background:var(--bg);
   color:var(--fg);
   border:1px solid var(--line-strong);
-  padding:16px;
+  padding:18px;
   text-align:center;
   animation:popin .25s ease-out;
 }
-.pet-book{width:296px;text-align:left}
+.pet-book{width:328px;text-align:left}
 @keyframes popin{from{transform:translateY(8px);opacity:0}}
-.pet-pop h4,.pet-book h4{font-size:1.02rem;font-weight:600;margin:4px 0 2px}
+.pet-pop h4,.pet-book h4{font-size:1.05rem;font-weight:600;margin:4px 0 2px}
 .pet-pop .small,.pet-book .small{font-size:.74rem;color:var(--muted);margin:4px 0}
 .hab-tag{font-size:.66rem;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
-.reel{height:78px;display:grid;place-items:center}
-.reel.big{height:92px;animation:landpet .45s cubic-bezier(.3,1.5,.5,1)}
+.reel{height:112px;display:grid;place-items:center}
+.reel.big{height:132px;animation:landpet .45s cubic-bezier(.3,1.5,.5,1)}
 .reel .cr-svg{display:block}
 @keyframes landpet{from{transform:scale(.45) translateY(10px)}}
 .pet-pop.rolling .reel{animation:shake .14s infinite}
@@ -77,5 +77,5 @@
 /* always show open eyes in UI thumbnails */
 .pet-pop .eyes-closed,.pet-book .eyes-closed{opacity:0}
 
-@media(max-width:640px){.pet-pop,.pet-book{width:min(274px,88vw)}}
+@media(max-width:640px){.pet-pop,.pet-book{width:min(300px,88vw)}}
 @media(prefers-reduced-motion:reduce){.pet-pop,.pet-book,.reel{animation:none!important}}

@@ -1,6 +1,7 @@
 /* =========================================================
-   Sean Zhang — Minimalist Light (White + Dark Lines)
-                & Dark (Black + Occasional Purple Lines)
+   Sean Zhang — Minimalist Multi-Tab Light & Dark Theme
+   Light: pure white + thin dark lines
+   Dark:  pure black + occasional thin purple lines
    ========================================================= */
 :root{
   --bg:#FFFFFF;
@@ -34,6 +35,9 @@ body{
   line-height:1.65;
   -webkit-font-smoothing:antialiased;
   overflow-x:hidden;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
 }
 /* subtle vertical hairlines framing the page */
 body::before{
@@ -58,11 +62,7 @@ img{display:block;max-width:100%}
 a{color:inherit}
 [hidden]{display:none!important}
 
-/* thin top progress hairline */
-.progress{position:fixed;top:0;left:0;right:0;height:2px;z-index:70;background:transparent}
-#progressFill{height:100%;width:0;background:var(--line-strong)}
-
-/* ---------- header ---------- */
+/* ---------- header & tabs ---------- */
 .topbar{
   position:sticky;
   top:0;
@@ -70,7 +70,8 @@ a{color:inherit}
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:16px;
+  flex-wrap:wrap;
+  gap:12px 20px;
   padding:14px clamp(16px,4vw,40px);
   background:var(--bg);
   border-bottom:1px solid var(--line);
@@ -82,11 +83,30 @@ a{color:inherit}
   text-decoration:none;
   white-space:nowrap;
 }
-.nav{display:flex;align-items:center;gap:20px;font-size:.84rem;color:var(--muted)}
-.nav a{text-decoration:none;transition:color .15s}
-.nav a:hover,.nav a.active{color:var(--fg)}
-[data-theme="dark"] .nav a.active{color:#a855f7}
-@media(max-width:860px){.nav{display:none}}
+.nav{
+  display:flex;
+  align-items:center;
+  gap:18px;
+  font-size:.84rem;
+  color:var(--muted);
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+.nav::-webkit-scrollbar{display:none}
+.nav a{
+  text-decoration:none;
+  white-space:nowrap;
+  padding:4px 0;
+  border-bottom:1.5px solid transparent;
+  transition:color .15s,border-color .15s;
+}
+.nav a:hover{color:var(--fg)}
+.nav a.active{color:var(--fg);border-bottom-color:var(--line-strong);font-weight:500}
+[data-theme="dark"] .nav a.active{color:#F5F5F7;border-bottom-color:#a855f7}
+
+@media(max-width:960px){
+  .nav{order:3;width:100%;padding-top:8px;border-top:1px solid var(--line);gap:16px}
+}
 
 .controls{display:flex;align-items:center;gap:8px}
 .ctrl{
@@ -125,13 +145,13 @@ a{color:inherit}
 .tt-thumb{position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--line-strong);transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
 [data-theme="dark"] .tt-thumb{transform:translateX(16px)}
 
-/* circular reveal on theme switch */
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 
-/* ---------- layout ---------- */
-main{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:0 24px}
-.sec{padding:76px 0;border-top:1px solid var(--line)}
-.sec:first-child{border-top:0}
+/* ---------- tab panels ---------- */
+main{position:relative;z-index:1;width:100%;max-width:960px;margin:0 auto;padding:0 24px;flex:1}
+.sec{display:none;padding:64px 0 80px}
+.sec.active{display:block;animation:tabIn .28s ease-out}
+@keyframes tabIn{from{opacity:0;transform:translateY(8px)}}
 
 .eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:14px}
 [data-theme="dark"] .eyebrow{color:#a855f7}
@@ -141,14 +161,34 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;margin-bottom:6px}
 .lede{font-size:clamp(1.05rem,2vw,1.25rem);color:var(--muted);max-width:48ch;margin-bottom:28px}
 .section-sub{color:var(--muted);max-width:52ch;margin-bottom:28px}
 
-.hero{padding:112px 0 96px}
+.hero{padding:84px 0 72px}
 .hero-actions,.btn-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+/* minimalist home index */
+.index-list{list-style:none;margin-top:56px;border-top:1px solid var(--line)}
+.index-list li{border-bottom:1px solid var(--line)}
+.index-list a{
+  display:grid;
+  grid-template-columns:44px 190px 1fr;
+  align-items:baseline;
+  gap:12px;
+  padding:15px 4px;
+  text-decoration:none;
+  transition:padding-left .15s ease,border-color .15s;
+}
+.index-list a:hover{padding-left:10px}
+.index-list span{font-size:.76rem;color:var(--muted)}
+[data-theme="dark"] .index-list span{color:#a855f7}
+.index-list strong{font-weight:600;font-size:.96rem}
+.index-list em{font-style:normal;font-size:.88rem;color:var(--muted)}
+@media(max-width:640px){.index-list a{grid-template-columns:36px 1fr}.index-list em{grid-column:2}}
 
 .split{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center}
 .research-split{grid-template-columns:1fr 1fr;align-items:start}
 @media(max-width:760px){.split,.research-split{grid-template-columns:1fr;gap:28px}}
 .prose p{margin-bottom:14px;color:var(--fg);max-width:54ch}
 .prose p:last-child{margin-bottom:0}
+.prose .btn-row{margin-top:24px}
 
 /* ---------- cards ---------- */
 .cards{display:grid;gap:16px;margin-top:20px}
@@ -159,9 +199,8 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;margin-bottom:6px}
 .card-meta{display:block;font-size:.72rem;color:var(--muted);margin-bottom:10px}
 [data-theme="dark"] .card-meta{color:#a855f7}
 .card p{font-size:.92rem;color:var(--muted)}
-.card strong{color:var(--fg);font-weight:600}
 
-/* ---------- clean photos (no polaroids) ---------- */
+/* ---------- clean caption-free photos ---------- */
 .photo{
   margin:0;
   border:1px solid var(--line);
@@ -175,12 +214,6 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;margin-bottom:6px}
 .photo:hover img{transform:scale(1.02)}
 .photo.square img{aspect-ratio:4/3}
 .photo.cert img{aspect-ratio:auto;object-fit:contain;background:#FFFFFF}
-.photo figcaption{
-  padding:9px 12px;
-  font-size:.74rem;
-  color:var(--muted);
-  border-top:1px solid var(--line);
-}
 
 .media-row{display:grid;grid-template-columns:1fr 1.25fr;gap:20px;margin-top:24px;align-items:start}
 @media(max-width:760px){.media-row{grid-template-columns:1fr}}
@@ -189,12 +222,21 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;margin-bottom:6px}
 @media(max-width:860px){.gallery{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:480px){.gallery{grid-template-columns:1fr}}
 
-/* ---------- research stats ---------- */
-.stats{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0}
-.stats div{border:1px solid var(--line);padding:12px 16px;min-width:118px}
-.stats strong{display:block;font-size:1.75rem;font-weight:600;letter-spacing:-.03em;line-height:1.1}
-.stats span{font-size:.72rem;color:var(--muted)}
-[data-theme="dark"] .stats span{color:#a855f7}
+/* ---------- Problem of the Week ---------- */
+.potw-card{border:1px solid var(--line-strong);background:var(--bg);margin-top:8px}
+.potw-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:12px 20px;
+  border-bottom:1px solid var(--line);
+  letter-spacing:.08em;
+}
+[data-theme="dark"] .potw-head span:first-child{color:#a855f7}
+.potw-body{padding:28px 20px}
+.potw-body p{max-width:62ch;margin-bottom:12px}
+.potw-body p:last-child{margin-bottom:0}
+.potw-archive{margin-top:44px;padding-top:24px;border-top:1px solid var(--line)}
 
 /* ---------- buttons ---------- */
 .btn{
@@ -222,9 +264,10 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;margin-bottom:6px}
 .footer{
   position:relative;
   z-index:1;
+  width:100%;
   max-width:960px;
   margin:0 auto;
-  padding:28px 24px 96px;
+  padding:24px 24px 92px;
   border-top:1px solid var(--line);
   display:flex;
   justify-content:space-between;
@@ -236,7 +279,7 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;margin-bottom:6px}
   position:fixed;
   inset:0;
   z-index:140;
-  background:rgba(0,0,0,.9);
+  background:rgba(0,0,0,.92);
   display:grid;
   place-items:center;
   cursor:zoom-out;
@@ -263,9 +306,5 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;margin-bottom:6px}
 }
 [data-theme="dark"] .toast{background:#000000;color:#F5F5F7;border-color:#a855f7}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-
-/* subtle reveal */
-.reveal{opacity:0;transform:translateY(14px);transition:opacity .55s ease,transform .55s ease}
-.reveal.in{opacity:1;transform:none}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}

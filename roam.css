@@ -5,8 +5,8 @@
   position:fixed;
   left:0;
   top:0;
-  width:72px;
-  height:72px;
+  width:116px;
+  height:116px;
   z-index:57;
   cursor:pointer;
   will-change:transform;
@@ -20,9 +20,9 @@
 .rp-shadow{
   position:absolute;
   left:50%;
-  bottom:3px;
-  width:46px;
-  height:11px;
+  bottom:4px;
+  width:74px;
+  height:16px;
   transform:translateX(-50%);
   border-radius:50%;
   background:radial-gradient(ellipse,rgba(17,17,17,.26) 0%,rgba(17,17,17,0) 72%);
@@ -34,24 +34,24 @@
 }
 
 .rp-lift{
-  width:72px;
-  height:72px;
+  width:116px;
+  height:116px;
   transition:transform .55s cubic-bezier(.3,1.2,.4,1);
 }
 .rp-tilt{
-  width:72px;
-  height:72px;
+  width:116px;
+  height:116px;
   transition:transform .22s ease-out;
   transform-style:preserve-3d;
 }
 .rp-trick,.rp-face{
-  width:72px;
-  height:72px;
+  width:116px;
+  height:116px;
   display:grid;
   place-items:center;
 }
 .rp-face{transition:transform .16s ease}
-.rp-face .cr-svg{width:66px;height:66px;overflow:visible}
+.rp-face .cr-svg{width:108px;height:108px;overflow:visible}
 
 /* Eyes open vs sleeping */
 #roamPet .eyes-closed{opacity:0;transition:opacity .3s}
@@ -90,8 +90,8 @@
 #roamPet[data-state="moving"][data-habitat="sea"] .torso{animation:rpUndulate .6s ease-in-out infinite}
 
 /* ---------- MOVING: SKY (FLY) ---------- */
-#roamPet[data-state="moving"][data-habitat="sky"] .rp-lift{transform:translateY(-20px)}
-#roamPet[data-state="moving"][data-habitat="sky"] .rp-shadow{transform:translateX(-50%) scale(.58);opacity:.38}
+#roamPet[data-state="moving"][data-habitat="sky"] .rp-lift{transform:translateY(-28px)}
+#roamPet[data-state="moving"][data-habitat="sky"] .rp-shadow{transform:translateX(-50%) scale(.55);opacity:.35}
 #roamPet[data-state="moving"][data-habitat="sky"] .wing-b,
 #roamPet[data-state="trick"][data-habitat="sky"] .wing-b{animation:rpFlapFast .26s ease-in-out infinite}
 #roamPet[data-state="moving"][data-habitat="sky"] .wing-f,
@@ -99,7 +99,7 @@
 
 /* ---------- RESTING / LAYING DOWN & SLEEPING ---------- */
 #roamPet[data-state="rest"] .rp-lift,
-#roamPet[data-state="sleep"] .rp-lift{transform:translateY(8px) scale(1.07,.87)}
+#roamPet[data-state="sleep"] .rp-lift{transform:translateY(12px) scale(1.08,.86)}
 #roamPet[data-state="rest"] .rp-shadow,
 #roamPet[data-state="sleep"] .rp-shadow{transform:translateX(-50%) scale(1.18);opacity:.95}
 #roamPet[data-state="rest"] .legs,

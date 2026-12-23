@@ -1,5 +1,5 @@
 /* =========================================================
-   Sean Zhang — Minimalist interactions, Light/Dark & Scroll Audio
+   Sean Zhang — Multi-Tab Navigation, Light/Dark & Ambient Audio
    (Web Audio API synthesis — no external audio files needed)
    ========================================================= */
 
@@ -28,9 +28,9 @@ function syncTheme() {
   const dark = isDark();
   themeToggle.setAttribute('aria-checked', dark);
   try { localStorage.setItem('sz-theme', dark ? 'dark' : 'light'); } catch (e) {}
-  if (lastSec) {
-    updateSoundLabel(lastSec);
-    if (ctx && soundOn) { current = null; play(soundFor(lastSec)); }
+  if (activeSec) {
+    updateSoundLabel(activeSec);
+    if (ctx && soundOn) { current = null; play(soundFor(activeSec)); }
   }
 }
 
@@ -57,7 +57,7 @@ function flipTheme(e) {
 }
 themeToggle.addEventListener('click', flipTheme);
 
-/* ---------- SCROLL AUDIO ENGINE ---------- */
+/* ---------- AMBIENT AUDIO ENGINE ---------- */
 let ctx, master, soundOn = false;
 const stations = {};
 let current = null;
@@ -113,7 +113,7 @@ function initAudio() {
     verb.buffer = b; verb.connect(master);
   }
 
-  // Light: gentle warm ambient pad
+  // Light: warm ambient pad
   stations.ambient = makeStation((st, out) => {
     const wet = ctx.createGain(); wet.gain.value = .65; out.connect(wet).connect(verb);
     const chords = [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]];
@@ -200,8 +200,8 @@ function play(name) {
   current = st;
 }
 
-const DARK_MAP = { intro: 'darkLow', about: 'darkLow', honors: 'darkHigh', paragonx: 'darkHigh', research: 'darkHigh', gallery: 'darkLow', contact: 'darkLow' };
-const soundFor = sec => isDark() ? (DARK_MAP[sec.id] || 'darkLow') : sec.dataset.sound;
+const DARK_MAP = { home: 'darkLow', about: 'darkLow', honors: 'darkHigh', paragonx: 'darkHigh', research: 'darkHigh', potw: 'darkHigh', gallery: 'darkLow', contact: 'darkLow' };
+const soundFor = sec => isDark() ? (DARK_MAP[sec.id] || 'darkLow') : (sec.dataset.sound || 'ambient');
 
 const soundBtn = $('#soundBtn');
 function updateSoundLabel(sec) {
@@ -215,51 +215,43 @@ soundBtn.addEventListener('click', () => {
   soundOn = !soundOn;
   ctx.resume();
   master.gain.linearRampToValueAtTime(soundOn ? USER_VOL : 0, ctx.currentTime + .4);
-  if (soundOn && lastSec) { current = null; play(soundFor(lastSec)); }
-  updateSoundLabel(lastSec);
+  if (soundOn && activeSec) { current = null; play(soundFor(activeSec)); }
+  updateSoundLabel(activeSec);
 });
 
-/* ---------- SCROLL PROGRESS, NAV HIGHLIGHT & SOUND SWITCH ---------- */
+/* ---------- MULTI-TAB ROUTING ---------- */
 const secs = $$('.sec');
-const navLinks = $$('.nav a');
-const fill = $('#progressFill');
-let lastSec = secs[0], ticking = false;
+const tabIds = secs.map(s => s.id);
+const navTabs = $$('.nav [data-tab]');
+let activeSec = secs[0];
 
-function onScroll() {
-  const y = scrollY, max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-  fill.style.width = (Math.min(1, y / max) * 100) + '%';
-  const mid = innerHeight * .45;
-  const sec = secs.find(s => { const r = s.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; }) || lastSec;
-  if (sec && sec !== lastSec) {
-    lastSec = sec;
-    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + sec.id));
-    updateSoundLabel(sec);
-    if (ctx && soundOn) play(soundFor(sec));
+function showTab(id, pushHash = true) {
+  const target = tabIds.includes(id) ? id : 'home';
+  const sec = $('#' + target);
+  if (!sec) return;
+  activeSec = sec;
+  secs.forEach(s => s.classList.toggle('active', s === sec));
+  navTabs.forEach(a => {
+    const on = a.dataset.tab === target;
+    a.classList.toggle('active', on);
+    a.setAttribute('aria-selected', on);
+  });
+  if (pushHash && location.hash !== '#' + target) {
+    history.pushState(null, '', '#' + target);
   }
-  ticking = false;
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  updateSoundLabel(sec);
+  if (ctx && soundOn) play(soundFor(sec));
+  dispatchEvent(new CustomEvent('sztab', { detail: target }));
 }
-addEventListener('scroll', () => { if (!ticking) { requestAnimationFrame(onScroll); ticking = true; } }, { passive: true });
-onScroll();
 
-/* ---------- REVEAL & COUNT-UP ---------- */
-if (!reduced) {
-  const io = new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-  }), { threshold: .02 });
-  $$('.sec:not(.hero)').forEach(el => { el.classList.add('reveal'); io.observe(el); });
-
-  const counter = new IntersectionObserver(es => es.forEach(e => {
-    if (!e.isIntersecting) return;
-    const el = e.target, to = +el.dataset.to, dec = +(el.dataset.dec || 0), t0 = performance.now();
-    counter.unobserve(el);
-    (function step(t) {
-      const p = Math.min(1, (t - t0) / 1100), v = to * (1 - Math.pow(1 - p, 3));
-      el.textContent = dec ? v.toFixed(dec) : Math.round(v).toLocaleString();
-      if (p < 1) requestAnimationFrame(step);
-    })(t0);
-  }), { threshold: .6 });
-  $$('.count').forEach(el => counter.observe(el));
-}
+document.addEventListener('click', e => {
+  const link = e.target.closest('[data-tab]');
+  if (!link) return;
+  e.preventDefault();
+  showTab(link.dataset.tab, true);
+});
+addEventListener('hashchange', () => showTab(location.hash.slice(1) || 'home', false));
 
 /* ---------- LIGHTBOX FOR PHOTOS / CERTIFICATE / POSTER ---------- */
 $$('[data-lightbox]').forEach(fig => fig.addEventListener('click', () => {
@@ -287,4 +279,5 @@ addEventListener('keydown', e => {
   else if (k === 'm') soundBtn.click();
 });
 
+showTab(location.hash.slice(1) || 'home', false);
 syncTheme();

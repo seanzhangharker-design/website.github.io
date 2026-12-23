@@ -11,7 +11,7 @@
 (() => {
   const { svg } = window.SZ_CREATURES;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const SZ = 72;
+  const SZ = 116;
 
   const el = document.createElement('div');
   el.id = 'roamPet'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
@@ -134,36 +134,36 @@
   function spawnRiver(x, y, angDeg) {
     // Minimal temporary twin river flow lines + occasional ripple
     spawnTrail(
-      `<svg viewBox="0 0 70 24" width="70" height="24">
-         <path d="M2 10 Q18 3 34 10 T68 10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-         <path d="M10 17 Q24 12 38 17 T64 17" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity=".55"/>
+      `<svg viewBox="0 0 92 30" width="92" height="30">
+         <path d="M2 12 Q24 3 46 12 T90 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+         <path d="M12 22 Q32 15 52 22 T84 22" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>
        </svg>`,
-      x, y, 70, 24, { rot: angDeg, dur: 1150, cls: 'river' }
+      x, y, 92, 30, { rot: angDeg, dur: 1200, cls: 'river' }
     );
-    if (Math.random() < .42) {
+    if (Math.random() < .45) {
       spawnTrail(
-        `<svg viewBox="0 0 36 16" width="36" height="16"><ellipse cx="18" cy="8" rx="15" ry="5" fill="none" stroke="currentColor" stroke-width="1" opacity=".6"/></svg>`,
-        x + rand(-14, 14), y + rand(4, 14), 36, 16, { dur: 950, cls: 'river' }
+        `<svg viewBox="0 0 48 20" width="48" height="20"><ellipse cx="24" cy="10" rx="20" ry="6.5" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".6"/></svg>`,
+        x + rand(-18, 18), y + rand(6, 18), 48, 20, { dur: 980, cls: 'river' }
       );
     }
   }
 
   function spawnCloud(x, y, angDeg) {
     // Minimal temporary line-art cloud puff + thin slipstream
-    if (Math.random() < .62) {
+    if (Math.random() < .64) {
       spawnTrail(
-        `<svg viewBox="0 0 58 28" width="58" height="28">
-           <path d="M12 22 H46 C51 22 54 18 53 14 C52 10 47 9 44 10 C42 5 35 3 30 6 C26 4 19 6 18 11 C13 11 9 14 9 18 C9 20 10 22 12 22Z"
-                 fill="var(--bg)" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+        `<svg viewBox="0 0 74 34" width="74" height="34">
+           <path d="M15 27 H59 C65 27 69 22 68 17 C66 12 60 11 56 12 C53 6 44 4 38 7 C33 5 24 7 22 14 C16 14 11 17 11 22 C11 25 13 27 15 27Z"
+                 fill="var(--bg)" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
          </svg>`,
-        x + rand(-10, 10), y + rand(-6, 14), 58, 28, { dx: rand(-18, 18), dy: rand(-8, 6), dur: 1300, cls: 'cloud' }
+        x + rand(-14, 14), y + rand(-8, 18), 74, 34, { dx: rand(-22, 22), dy: rand(-10, 8), dur: 1350, cls: 'cloud' }
       );
     } else {
       spawnTrail(
-        `<svg viewBox="0 0 54 14" width="54" height="14">
-           <path d="M2 7 Q26 2 52 7" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity=".65"/>
+        `<svg viewBox="0 0 68 16" width="68" height="16">
+           <path d="M2 8 Q34 2 66 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".65"/>
          </svg>`,
-        x, y, 54, 14, { rot: angDeg, dur: 850, cls: 'cloud' }
+        x, y, 68, 16, { rot: angDeg, dur: 900, cls: 'cloud' }
       );
     }
   }
@@ -171,10 +171,10 @@
   function spawnDust(x, y, dir) {
     // Minimal ground stride dashes / tiny puffs
     spawnTrail(
-      `<svg viewBox="0 0 34 16" width="34" height="16">
-         <path d="M4 11 H18 M12 6 H28" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>
+      `<svg viewBox="0 0 46 20" width="46" height="20">
+         <path d="M4 14 H24 M16 7 H38" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity=".6"/>
        </svg>`,
-      x, y, 34, 16, { dx: -dir * 16, dy: -4, dur: 650, cls: 'dust' }
+      x, y, 46, 20, { dx: -dir * 20, dy: -5, dur: 700, cls: 'dust' }
     );
   }
 
@@ -473,13 +473,20 @@
     pet = p;
     el.dataset.habitat = p.h;
     el.dataset.id = p.id;
-    F.innerHTML = svg(p.id, 66);
+    F.innerHTML = svg(p.id, 108);
     el.title = p.n + ' · Click to pet · Space for trick';
     el.hidden = false;
-    if (first) { px = innerWidth - 130; py = innerHeight - 165; [px, py] = bounds(px, py); place(); }
+    if (first) { px = innerWidth - 170; py = innerHeight - 205; [px, py] = bounds(px, py); place(); }
     wake(); setState('idle');
     T.animate([{ transform: 'scale(.35) translateY(16px)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'ease-out' });
   }
+
+  addEventListener('sztab', () => {
+    if (!pet || busy || reduced) return;
+    const x = clamp(px + rand(-180, 180), 28, innerWidth - SZ - 28);
+    const y = clamp(rand(110, innerHeight - 190), 84, innerHeight - SZ - 96);
+    travel(x, y, { speed: .95 });
+  });
 
   addEventListener('szpet', e => setPet(e.detail));
   if (window.szActivePet) setPet(window.szActivePet);

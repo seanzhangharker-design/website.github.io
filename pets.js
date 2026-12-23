@@ -61,7 +61,7 @@
     book.innerHTML = `<h4>Mythical Compendium</h4><div class="pet-grid">` + PETS.map(p => {
       const n = S.owned[p.id], tier = TIERS[p.t].id;
       return n
-        ? `<button class="pet-cell tier-${tier}${S.active === p.id ? ' on' : ''}" data-equip="${p.id}" title="${p.n} (${TIERS[p.t].name} · ${HAB_LABEL[p.h]}) — click to equip">${svg(p.id, 44)}${n > 1 ? `<i>×${n}</i>` : ''}</button>`
+        ? `<button class="pet-cell tier-${tier}${S.active === p.id ? ' on' : ''}" data-equip="${p.id}" title="${p.n} (${TIERS[p.t].name} · ${HAB_LABEL[p.h]}) — click to equip">${svg(p.id, 56)}${n > 1 ? `<i>×${n}</i>` : ''}</button>`
         : `<div class="pet-cell locked" title="Undiscovered"><span>?</span></div>`;
     }).join('') + `</div><p class="small">Summons: ${S.rolls} · Click anywhere to move · Space for trick</p><p class="small odds">${odds}</p>`;
   }
@@ -79,11 +79,11 @@
   function roll() {
     if (busy) return; busy = true; book.hidden = true;
     pop.hidden = false; pop.className = 'pet-pop rolling';
-    pop.innerHTML = `<div class="reel" id="reel">${svg(PETS[0].id, 66)}</div><p class="mono small">summoning…</p>`;
+    pop.innerHTML = `<div class="reel" id="reel">${svg(PETS[0].id, 108)}</div><p class="mono small">summoning…</p>`;
     const reel = $('#reel'); let n = 0;
     const iv = setInterval(() => {
       const randPet = PETS[Math.floor(Math.random() * PETS.length)];
-      reel.innerHTML = svg(randPet.id, 66);
+      reel.innerHTML = svg(randPet.id, 108);
       tick();
       if (++n >= 13) { clearInterval(iv); land(); }
     }, 85);
@@ -95,7 +95,7 @@
     save(); renderCount(); broadcast();
     pop.className = 'pet-pop tier-' + tier.id;
     pop.innerHTML = `
-      <div class="reel big">${svg(p.id, 84)}</div>
+      <div class="reel big">${svg(p.id, 128)}</div>
       <p class="mono tier-label">${tier.name.toUpperCase()}${isNew ? ' · NEW' : ' · ×' + S.owned[p.id]}</p>
       <h4>${p.n}</h4>
       <p class="mono hab-tag">${HAB_LABEL[p.h]}</p>
