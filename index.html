@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="pets.css">
 <link rel="stylesheet" href="roam.css">
+<link rel="stylesheet" href="playground.css">
 <script>try{var t=localStorage.getItem('sz-theme');if(t==='dark'||t==='space')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head>
 <body>
@@ -23,6 +24,7 @@
     <a href="#paragonx" data-tab="paragonx" role="tab" aria-selected="false">ParagonX</a>
     <a href="#research" data-tab="research" role="tab" aria-selected="false">Research</a>
     <a href="#potw" data-tab="potw" role="tab" aria-selected="false">POTW</a>
+    <a href="#playground" data-tab="playground" role="tab" aria-selected="false">Playground</a>
     <a href="#gallery" data-tab="gallery" role="tab" aria-selected="false">Gallery</a>
     <a href="#contact" data-tab="contact" role="tab" aria-selected="false">Contact</a>
   </nav>
@@ -55,8 +57,9 @@
       <li><a href="#paragonx" data-tab="paragonx"><span class="mono">03</span><strong>ParagonX</strong><em>Student-founded math nonprofit</em></a></li>
       <li><a href="#research" data-tab="research"><span class="mono">04</span><strong>Research</strong><em>Real-time ASL smart glasses</em></a></li>
       <li><a href="#potw" data-tab="potw"><span class="mono">05</span><strong>Problem of the Week</strong><em>Weekly math challenge</em></a></li>
-      <li><a href="#gallery" data-tab="gallery"><span class="mono">06</span><strong>Gallery</strong><em>Photos</em></a></li>
-      <li><a href="#contact" data-tab="contact"><span class="mono">07</span><strong>Contact</strong><em>LinkedIn · Instagram · Email</em></a></li>
+      <li><a href="#playground" data-tab="playground"><span class="mono">06</span><strong>Playground</strong><em>Feed, train &amp; evolve your mythical creature</em></a></li>
+      <li><a href="#gallery" data-tab="gallery"><span class="mono">07</span><strong>Gallery</strong><em>Photos</em></a></li>
+      <li><a href="#contact" data-tab="contact"><span class="mono">08</span><strong>Contact</strong><em>LinkedIn · Instagram · Email</em></a></li>
     </ul>
   </section>
 
@@ -173,9 +176,71 @@
     </div>
   </section>
 
+  <!-- PLAYGROUND TAB -->
+  <section id="playground" class="sec" role="tabpanel" data-sound="ambient" data-sound-label="Ambient">
+    <p class="eyebrow mono">06 / Playground</p>
+    <h2>Playground</h2>
+    <p class="section-sub">Feed your mythical creature and take it through the playground to help it grow and evolve.</p>
+
+    <div class="pg-status">
+      <div class="pg-id">
+        <div class="pg-thumb" id="pgThumb"></div>
+        <div>
+          <div class="pg-name" id="pgName">No creature summoned</div>
+          <div class="pg-meta mono" id="pgMeta">Summon a creature to begin</div>
+        </div>
+      </div>
+      <div class="pg-meter mono">
+        <div class="pg-meter-top">
+          <span id="pgStageText">STAGE 0</span>
+          <span id="pgXpText">0 / 100 XP</span>
+        </div>
+        <div class="pg-bar"><i id="pgBar"></i></div>
+      </div>
+    </div>
+
+    <div class="pg-arena" id="pgArena">
+      <div class="pg-empty" id="pgEmpty">
+        <div class="pg-empty-inner">
+          <p class="muted">You haven't summoned a mythical creature yet.</p>
+          <button class="btn mono" id="pgSummonBtn">✦ Summon a Creature</button>
+        </div>
+      </div>
+
+      <button class="pg-ring r1" type="button" title="Run the Agility Ring Course">01</button>
+      <button class="pg-ring r2" type="button" title="Run the Agility Ring Course">02</button>
+      <button class="pg-ring r3" type="button" title="Run the Agility Ring Course">03</button>
+
+      <button class="pg-station st-bowl" id="pgBowl" type="button" title="Drop a treat">
+        <svg viewBox="0 0 36 20" width="32" height="18"><path d="M4 6 H32 L28 17 H8 Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <span>Feed</span>
+      </button>
+      <button class="pg-station st-pad" id="pgPad" type="button" title="Bounce on the Jump Pad">
+        <svg viewBox="0 0 40 20" width="36" height="18"><path d="M4 5 H36 M10 5 L30 11 L10 17 H30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Jump Pad</span>
+      </button>
+      <button class="pg-station st-track" id="pgTrack" type="button" title="Run a habitat lap">
+        <svg viewBox="0 0 36 20" width="32" height="18"><path d="M3 10 Q11 3 18 10 T33 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span>Lap</span>
+      </button>
+    </div>
+
+    <div class="pg-controls">
+      <button class="btn mono" id="pgFeedBerry" type="button">🍓 Berry (+15)</button>
+      <button class="btn mono" id="pgFeedStar" type="button">✦ Starfruit (+25)</button>
+      <button class="btn mono" id="pgFeedAmbrosia" type="button">🍯 Ambrosia (+40)</button>
+      <button class="btn ghost mono" id="pgFetchBtn" type="button">Fetch (+20)</button>
+      <button class="btn ghost mono" id="pgRingsBtn" type="button">Rings (+20)</button>
+      <button class="btn ghost mono" id="pgPadBtn" type="button">Jump (+15)</button>
+      <button class="btn ghost mono" id="pgTrackBtn" type="button">Lap (+18)</button>
+      <button class="btn ghost mono" id="pgTrickBtn" type="button">Trick (Space)</button>
+    </div>
+    <p class="pg-hint mono">Click anywhere inside the playground to guide your creature · Reaches Evolution at 100 XP.</p>
+  </section>
+
   <!-- GALLERY TAB -->
   <section id="gallery" class="sec" role="tabpanel" data-sound="ambient" data-sound-label="Ambient">
-    <p class="eyebrow mono">06 / Gallery</p>
+    <p class="eyebrow mono">07 / Gallery</p>
     <h2>Gallery</h2>
     <div class="gallery">
       <figure class="photo" data-lightbox>
@@ -195,7 +260,7 @@
 
   <!-- CONTACT TAB -->
   <section id="contact" class="sec contact" role="tabpanel" data-sound="ambient" data-sound-label="Ambient">
-    <p class="eyebrow mono">07 / Contact</p>
+    <p class="eyebrow mono">08 / Contact</p>
     <h2>Get in touch.</h2>
     <p class="muted">Based in San Jose, CA.</p>
     <div class="btn-row">
@@ -216,5 +281,6 @@
 <script src="creatures.js"></script>
 <script src="pets.js"></script>
 <script src="roam.js"></script>
+<script src="playground.js"></script>
 </body>
 </html>

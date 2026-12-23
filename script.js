@@ -200,7 +200,7 @@ function play(name) {
   current = st;
 }
 
-const DARK_MAP = { home: 'darkLow', about: 'darkLow', honors: 'darkHigh', paragonx: 'darkHigh', research: 'darkHigh', potw: 'darkHigh', gallery: 'darkLow', contact: 'darkLow' };
+const DARK_MAP = { home: 'darkLow', about: 'darkLow', honors: 'darkHigh', paragonx: 'darkHigh', research: 'darkHigh', potw: 'darkHigh', playground: 'darkLow', gallery: 'darkLow', contact: 'darkLow' };
 const soundFor = sec => isDark() ? (DARK_MAP[sec.id] || 'darkLow') : (sec.dataset.sound || 'ambient');
 
 const soundBtn = $('#soundBtn');

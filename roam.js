@@ -1,36 +1,48 @@
 /* =========================================================
-   roam.js — 3D Mythical Companion Engine
-   • Sculpted 3D creature with perspective banking & grounded shadow
-   • Natural habitat movement:
-       - land: running/bounding strides + ground dashes + soft footsteps
-       - sea:  sinusoidal swimming + minimal temporary river lines & ripples + river audio
-       - sky:  soaring flight + minimal temporary line clouds & slipstreams + breeze audio
-   • Idle -> Laying down / Resting -> Sleeping when not interacted with
-   • Click/tap anywhere to move · Moves playfully on scroll · Space = unique trick
+   roam.js — 3D Mythical Companion Engine (Growth, Evolution & Playground)
+   • Sculpted 3D creatures that grow larger with XP and evolve at 100 XP
+     into larger studio-rendered 3D artwork
+   • Habitat movement: run (land) · swim + river lines/audio (sea) · fly + clouds/wind (sky)
+   • Idle -> Laying down / Resting -> Sleeping when untouched
+   • Seamlessly enters the Playground arena when on the #playground tab
    ========================================================= */
 (() => {
-  const { svg } = window.SZ_CREATURES;
+  const { render } = window.SZ_CREATURES;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const SZ = 116;
+  let SZ = 116;
 
   const el = document.createElement('div');
   el.id = 'roamPet'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = `<div class="rp-shadow"></div><div class="rp-lift"><div class="rp-tilt"><div class="rp-trick"><div class="rp-face"></div></div></div></div>`;
+  el.innerHTML = `<div class="rp-shadow"></div><div class="rp-lift"><div class="rp-grow"><div class="rp-tilt"><div class="rp-trick"><div class="rp-face"></div></div></div></div></div>`;
   document.body.appendChild(el);
-  const LIFT = el.querySelector('.rp-lift');
+  const GROW = el.querySelector('.rp-grow');
   const TILT = el.querySelector('.rp-tilt');
   const T = el.querySelector('.rp-trick');
   const F = el.querySelector('.rp-face');
 
   let pet = null, px = 0, py = 0, busy = false, moveId = 0, moveRaf = 0;
   let idleSince = performance.now(), state = 'idle', hinted = false, facing = -1;
+  let arenaEl = null; // non-null when Playground tab is active
 
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const C = () => ({ x: px + SZ / 2, y: py + SZ / 2 });
-  const bounds = (x, y) => [clamp(x, 12, innerWidth - SZ - 12), clamp(y, 72, innerHeight - SZ - 84)];
   const live = () => typeof ctx !== 'undefined' && ctx && soundOn;
+
+  function activeRect() {
+    if (arenaEl) {
+      const r = arenaEl.getBoundingClientRect();
+      if (r.width > 80 && r.height > 80) {
+        return { l: r.left + 14, t: r.top + 14, r: r.right - SZ - 14, b: r.bottom - SZ - 14 };
+      }
+    }
+    return { l: 12, t: 72, r: innerWidth - SZ - 12, b: innerHeight - SZ - 84 };
+  }
+  function bounds(x, y) {
+    const rc = activeRect();
+    return [clamp(x, rc.l, Math.max(rc.l, rc.r)), clamp(y, rc.t, Math.max(rc.t, rc.b))];
+  }
 
   function place() { el.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0)`; }
   function face(dx) {
@@ -53,6 +65,25 @@
     if (state === 'rest' || state === 'sleep') setState('idle');
   }
 
+  function applyGrowth(animateBump = false) {
+    if (!pet || !window.SZ_PETS) return;
+    const st = window.SZ_PETS.getStage(pet.id);
+    const evolved = st.evolved;
+    SZ = evolved ? 168 : 116;
+    el.style.width = SZ + 'px';
+    el.style.height = SZ + 'px';
+    el.dataset.evolved = evolved ? 'true' : 'false';
+    el.dataset.stage = String(st.stage);
+    // Base creatures scale smoothly 0.90 -> 1.40; evolved creatures use larger 168px frame at 1.04
+    const sc = evolved ? 1.04 : st.scale;
+    el.style.setProperty('--pet-scale', sc.toFixed(3));
+    GROW.style.transform = `scale(${sc.toFixed(3)})`;
+    el.title = window.SZ_PETS.displayName(pet) + ' · Click to pet · Space for trick';
+    if (animateBump && !reduced) {
+      T.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 360 });
+    }
+  }
+
   /* ---------- HABITAT MOVEMENT SOUNDS (Web Audio) ---------- */
   let moveSfx = null;
   function startMoveSound(hab) {
@@ -64,7 +95,6 @@
     out.connect(master);
 
     if (hab === 'sea') {
-      // Gentle flowing river stream: dual bandpass water murmur + occasional water plips
       const src = ctx.createBufferSource(); src.buffer = noiseBuffer(2); src.loop = true;
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 680; bp.Q.value = 1.4;
       const lfo = ctx.createOscillator(); lfo.frequency.value = 2.6;
@@ -79,7 +109,6 @@
       }, 170);
       moveSfx = { out, stop() { clearInterval(plip); try { src.stop(ctx.currentTime + .28); lfo.stop(ctx.currentTime + .28); } catch (e) {} } };
     } else if (hab === 'sky') {
-      // Soft airy breeze + rhythmic wingbeats
       const src = ctx.createBufferSource(); src.buffer = noiseBuffer(2); src.loop = true;
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 440; bp.Q.value = .9;
       const lfo = ctx.createOscillator(); lfo.frequency.value = 3.6;
@@ -91,7 +120,6 @@
       out.gain.linearRampToValueAtTime(.85, now + .25);
       moveSfx = { out, stop() { try { src.stop(ctx.currentTime + .28); lfo.stop(ctx.currentTime + .28); } catch (e) {} } };
     } else {
-      // Soft rhythmic paw taps / bounce steps
       out.gain.setValueAtTime(1, now);
       let step = 0;
       const iv = setInterval(() => {
@@ -132,7 +160,6 @@
   }
 
   function spawnRiver(x, y, angDeg) {
-    // Minimal temporary twin river flow lines + occasional ripple
     spawnTrail(
       `<svg viewBox="0 0 92 30" width="92" height="30">
          <path d="M2 12 Q24 3 46 12 T90 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -149,7 +176,6 @@
   }
 
   function spawnCloud(x, y, angDeg) {
-    // Minimal temporary line-art cloud puff + thin slipstream
     if (Math.random() < .64) {
       spawnTrail(
         `<svg viewBox="0 0 74 34" width="74" height="34">
@@ -169,7 +195,6 @@
   }
 
   function spawnDust(x, y, dir) {
-    // Minimal ground stride dashes / tiny puffs
     spawnTrail(
       `<svg viewBox="0 0 46 20" width="46" height="20">
          <path d="M4 14 H24 M16 7 H38" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity=".6"/>
@@ -221,8 +246,8 @@
       return Promise.resolve(true);
     }
 
-    const baseSpeed = hab === 'sky' ? .42 : hab === 'sea' ? .34 : .46;
-    const dur = clamp(dist / (baseSpeed * speed), 420, 1900);
+    const baseSpeed = hab === 'sky' ? .44 : hab === 'sea' ? .36 : .48;
+    const dur = clamp(dist / (baseSpeed * speed), 380, 1800);
     const t0 = performance.now();
     let lastTrail = 0;
     const angDeg = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -238,34 +263,31 @@
         let y = sy + dy * ease;
 
         if (hab === 'sea') {
-          // Smooth sinusoidal river swim
           const wave = Math.sin(u * Math.PI * 3.5) * Math.min(18, dist * .08) * Math.sin(u * Math.PI);
           const nx = -dy / (dist || 1), ny = dx / (dist || 1);
           x += nx * wave; y += ny * wave;
           setTilt(Math.sin(u * Math.PI * 3.5) * 8, facing * 14, Math.cos(u * Math.PI * 3.5) * 6);
           if (now - lastTrail > 85 && u < .95) {
             lastTrail = now;
-            spawnRiver(x + SZ / 2 - (dx / dist) * 18, y + SZ * .68, angDeg);
+            spawnRiver(x + SZ / 2 - (dx / dist) * 24, y + SZ * .68, angDeg);
           }
         } else if (hab === 'sky') {
-          // Sweeping aerial arc with 3D banking
           const liftArc = Math.sin(u * Math.PI) * Math.min(72, 24 + dist * .14);
           y -= liftArc;
           setTilt(-10 + Math.cos(u * Math.PI) * 12, facing * 18, clamp(dy / (dist || 1) * 16 * facing, -16, 16));
           if (now - lastTrail > 110 && u < .95) {
             lastTrail = now;
-            spawnCloud(x + SZ / 2 - (dx / dist) * 20, y + SZ * .65, angDeg);
+            spawnCloud(x + SZ / 2 - (dx / dist) * 26, y + SZ * .65, angDeg);
           }
         } else {
-          // Land: bounding run strides (or elastic bouncy hops for slime)
           const strides = Math.max(2, Math.round(dist / (pet.id === 'slime' ? 95 : 70)));
           const phase = Math.abs(Math.sin(u * Math.PI * strides));
-          const hopH = pet.id === 'slime' ? 36 : 16;
+          const hopH = pet.id === 'slime' ? 38 : 18;
           y -= phase * hopH;
           setTilt(phase * 10, facing * 12, -facing * phase * 5);
           if (now - lastTrail > 130 && u < .92) {
             lastTrail = now;
-            spawnDust(x + SZ / 2 - facing * 18, y + SZ * .84, facing);
+            spawnDust(x + SZ / 2 - facing * 24, y + SZ * .84, facing);
           }
         }
 
@@ -287,9 +309,20 @@
   }
 
   /* ---------- SCROLL: natural movement on scroll ---------- */
-  let lastScrollMove = 0;
+  let lastScrollMove = 0, lastScrollY = scrollY;
   addEventListener('scroll', () => {
-    if (!pet || busy || reduced) return;
+    const dy = scrollY - lastScrollY;
+    lastScrollY = scrollY;
+    if (!pet || reduced) return;
+    if (arenaEl) {
+      if (!busy) {
+        py -= dy;
+        [px, py] = bounds(px, py);
+        place();
+      }
+      return;
+    }
+    if (busy) return;
     const now = performance.now();
     if (now - lastScrollMove < 950) return;
     lastScrollMove = now;
@@ -299,20 +332,31 @@
   }, { passive: true });
 
   /* ---------- CLICK / TAP ANYWHERE TO MOVE ---------- */
-  const UI = 'a,button,input,label,select,textarea,[data-lightbox],.pets,.topbar,.lightbox';
+  const UI = 'a,button,input,label,select,textarea,[data-lightbox],.pets,.topbar,.lightbox,.pg-station,.pg-controls,.pg-empty';
+  let lastMoveXp = 0;
   document.addEventListener('pointerdown', e => {
     if (!pet || busy || e.button > 0 || el.hidden) return;
     if (e.target.closest(UI)) return;
     if (e.target.closest('#roamPet')) { poke(); return; }
+    // On Playground tab, only move when clicking inside the playground arena
+    if (arenaEl && !e.target.closest('#pgArena')) return;
     ping(e.clientX, e.clientY);
     travel(e.clientX - SZ / 2, e.clientY - SZ / 2, { speed: 1.1 });
+    if (performance.now() - lastMoveXp > 1800 && window.SZ_PETS) {
+      lastMoveXp = performance.now();
+      window.SZ_PETS.addXp(3, 'walk');
+    }
   });
 
   function poke() {
     stopMove(); wake();
-    tAnim([{ transform: 'scale(1)' }, { transform: 'scale(1.16,.86)', offset: .3 }, { transform: 'translateY(-18px) scale(.95,1.1)', offset: .6 }, { transform: 'none' }], { duration: 420 });
+    tAnim([{ transform: 'scale(1)' }, { transform: 'scale(1.16,.86)', offset: .3 }, { transform: 'translateY(-20px) scale(.95,1.1)', offset: .6 }, { transform: 'none' }], { duration: 420 });
     if (live()) tone(master, 620, ctx.currentTime, .18, { type: 'sine', vol: .05 });
-    window.szSay && window.szSay(pet.n + ': “' + pet.q + '”');
+    fxAt('♡', 0, -SZ * .42, { dy: -40, size: 16, dur: 850 });
+    if (window.SZ_PETS) {
+      window.SZ_PETS.addXp(5, 'pet');
+      window.szSay && window.szSay(window.SZ_PETS.displayName(pet) + ': “' + window.SZ_PETS.displayQuote(pet) + '”');
+    }
   }
 
   /* ---------- IDLE -> LAYING DOWN -> SLEEPING ---------- */
@@ -324,114 +368,157 @@
       if (state !== 'sleep') setState('sleep');
       if (performance.now() - lastZ > 2400) {
         lastZ = performance.now();
-        fxAt('z', 20, -14, { dx: 12, dy: -32, size: 13, dur: 2000 });
+        fxAt('z', 26, -24, { dx: 12, dy: -34, size: 14, dur: 2000 });
       }
     } else if (idleMs > 3800 && state === 'idle') {
       setState('rest');
     }
   }, 500);
 
+  /* ---------- EVOLUTION SEQUENCE ---------- */
+  async function playEvolution(p) {
+    if (!pet || pet.id !== p.id) return;
+    busy = true; stopMove(); wake(); setState('trick');
+    const c = C();
+    // Rising luminous burst rings
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => {
+        const ring = document.createElement('i');
+        ring.className = 'rp-evo-ring';
+        ring.style.left = c.x + 'px'; ring.style.top = c.y + 'px';
+        document.body.appendChild(ring);
+        ring.animate([
+          { transform: 'translate(-50%,-50%) scale(.2)', opacity: .95 },
+          { transform: 'translate(-50%,-50%) scale(2.8)', opacity: 0 }
+        ], { duration: 900, easing: 'ease-out' }).onfinish = () => ring.remove();
+      }, i * 180);
+    }
+    if (!reduced) {
+      await tAnim([
+        { transform: 'scale(1)', filter: 'brightness(1)' },
+        { transform: 'scale(.72) translateY(-18px)', filter: 'brightness(2.4)', offset: .45 },
+        { transform: 'scale(1.32) translateY(-28px)', filter: 'brightness(2.8)', offset: .75 },
+        { transform: 'scale(1)', filter: 'brightness(1)' }
+      ], { duration: 1050, easing: 'ease-in-out' });
+    }
+    // Swap to the larger 3D evolved render!
+    const oldC = C();
+    applyGrowth(false);
+    F.innerHTML = render(p.id, 158, true);
+    [px, py] = bounds(oldC.x - SZ / 2, oldC.y - SZ / 2);
+    place();
+    fxAt('✦ EVOLVED ✦', 0, -SZ * .52, { dy: -46, size: 14, dur: 1700 });
+    if (!reduced) {
+      await tAnim([
+        { transform: 'scale(.5)', opacity: .2 },
+        { transform: 'scale(1.12)', opacity: 1, offset: .65 },
+        { transform: 'scale(1)', opacity: 1 }
+      ], { duration: 520, easing: 'ease-out' });
+    }
+    idleSince = performance.now(); setState('idle'); busy = false;
+  }
+
   /* ---------- SPACE: 16 UNIQUE MYTHICAL TRICKS ---------- */
   const TRICKS = {
-    async kitsune() { // Foxfire spirit teleport
-      for (let i = 0; i < 6; i++) fxAt('✦', Math.cos(i) * 26, Math.sin(i) * 20, { dy: -28, size: 16, dur: 800 });
+    async kitsune() {
+      const rc = activeRect();
+      for (let i = 0; i < 6; i++) fxAt('✦', Math.cos(i) * 32, Math.sin(i) * 24, { dy: -28, size: 16, dur: 800 });
       await tAnim([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.15) rotate(360deg)' }], { duration: 360, fill: 'forwards' });
-      [px, py] = bounds(rand(40, innerWidth - SZ - 40), rand(110, innerHeight - 180)); place();
-      for (let i = 0; i < 6; i++) fxAt('✧', rand(-26, 26), rand(-20, 20), { dy: -36, size: 16, dur: 900 });
+      [px, py] = bounds(rand(rc.l, rc.r), rand(rc.t, rc.b)); place();
+      for (let i = 0; i < 6; i++) fxAt('✧', rand(-30, 30), rand(-24, 24), { dy: -36, size: 16, dur: 900 });
       await tAnim([{ opacity: 0, transform: 'scale(.15) rotate(-360deg)' }, { opacity: 1, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 420 });
     },
-    async slime() { // Elastic super bounce + ripple
+    async slime() {
       for (let i = 0; i < 3; i++) {
         await tAnim([
           { transform: 'scale(1.35,.65) translateY(8px)' },
-          { transform: `scale(.75,1.35) translateY(${-42 - i * 24}px)`, offset: .45 },
+          { transform: `scale(.75,1.35) translateY(${-42 - i * 22}px)`, offset: .45 },
           { transform: 'scale(1.25,.75) translateY(4px)', offset: .85 },
           { transform: 'none' }
         ], { duration: 460 });
-        const c = C(); spawnDust(c.x, c.y + 24, 1);
+        const c = C(); spawnDust(c.x, c.y + SZ * .35, 1);
       }
     },
-    async jackalope() { // Antler leap + double flip
-      const dir = px < innerWidth / 2 ? 1 : -1;
+    async jackalope() {
+      const rc = activeRect(), dir = px < (rc.l + rc.r) / 2 ? 1 : -1;
       await Promise.all([
         travel(px + dir * 180, py, { speed: 1.4 }),
         tAnim([{ transform: 'rotate(0)' }, { transform: `translateY(-54px) rotate(${dir * 720}deg)`, offset: .5 }, { transform: 'none' }], { duration: 680 })
       ]);
     },
-    async kelpie() { // Tidal river surge across screen
-      const tx = px < innerWidth / 2 ? innerWidth - SZ - 36 : 36;
+    async kelpie() {
+      const rc = activeRect(), tx = px < (rc.l + rc.r) / 2 ? rc.r - 12 : rc.l + 12;
       await travel(tx, py, { speed: 1.7 });
-      const c = C(); spawnRiver(c.x, c.y + 12, 0);
+      const c = C(); spawnRiver(c.x, c.y + 18, 0);
     },
-    async sylph() { // Cloud spiral swirl
+    async sylph() {
       const c = C();
       for (let i = 0; i < 6; i++) {
         const a = i / 6 * Math.PI * 2;
-        spawnCloud(c.x + Math.cos(a) * 44, c.y + Math.sin(a) * 24, a * 57);
+        spawnCloud(c.x + Math.cos(a) * 52, c.y + Math.sin(a) * 28, a * 57);
       }
       await tAnim([{ transform: 'rotate(0) translateY(0)' }, { transform: 'rotate(360deg) translateY(-34px)', offset: .5 }, { transform: 'rotate(720deg) translateY(0)' }], { duration: 950, easing: 'ease-in-out' });
     },
-    async gryphon() { // Skyward swoop & landing
-      const hx = px, hy = py;
-      await travel(clamp(hx + (hx < innerWidth / 2 ? 160 : -160), 30, innerWidth - SZ - 30), 80, { speed: 1.3 });
-      await tAnim([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 300 });
+    async gryphon() {
+      const rc = activeRect(), hx = px, hy = py;
+      await travel(clamp(hx + (hx < (rc.l + rc.r) / 2 ? 150 : -150), rc.l, rc.r), rc.t + 10, { speed: 1.3 });
+      await tAnim([{ transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 300 });
       await travel(hx, hy, { speed: 1.5 });
     },
-    async selkie() { // Barrel roll through river ripples
+    async selkie() {
       const c = C();
-      for (let i = 0; i < 3; i++) setTimeout(() => spawnRiver(c.x + (i - 1) * 28, c.y + 16, 0), i * 160);
+      for (let i = 0; i < 3; i++) setTimeout(() => spawnRiver(c.x + (i - 1) * 32, c.y + 20, 0), i * 160);
       await tAnim([{ transform: 'rotate(0) translateY(0)' }, { transform: 'rotate(-360deg) translateY(-28px)', offset: .55 }, { transform: 'rotate(-720deg) translateY(0)' }], { duration: 900 });
     },
-    async hippogriff() { // Noble mid-air bow & glide
+    async hippogriff() {
       await tAnim([{ transform: 'rotate(0)' }, { transform: `rotate(${-facing * 24}deg) translateY(8px)`, offset: .4 }, { transform: 'rotate(0)' }], { duration: 600 });
-      const tx = px < innerWidth / 2 ? px + 200 : px - 200;
+      const rc = activeRect(), tx = px < (rc.l + rc.r) / 2 ? px + 180 : px - 180;
       await travel(tx, py, { speed: 1.25 });
     },
-    async tanuki() { // Leaf-spin somersault
-      fxAt('🍃', 0, -28, { dx: -24, dy: -34, size: 20 }); fxAt('🍃', 0, -28, { dx: 24, dy: -34, size: 20 });
+    async tanuki() {
+      fxAt('🍃', 0, -34, { dx: -26, dy: -36, size: 22 }); fxAt('🍃', 0, -34, { dx: 26, dy: -36, size: 22 });
       await tAnim([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(540deg) scale(1.2)', offset: .5 }, { transform: 'rotate(1080deg) scale(1)' }], { duration: 820 });
     },
-    async pegasus() { // High cloud arc across the viewport
-      const tx = px < innerWidth / 2 ? innerWidth - SZ - 36 : 36;
-      await travel(tx, clamp(py - 40, 90, innerHeight - 160), { speed: 1.5 });
+    async pegasus() {
+      const rc = activeRect(), tx = px < (rc.l + rc.r) / 2 ? rc.r - 12 : rc.l + 12;
+      await travel(tx, clamp(py - 40, rc.t, rc.b), { speed: 1.5 });
     },
-    async leviathan() { // Figure-8 river coil
+    async leviathan() {
       const hx = px, hy = py;
       await travel(hx + 120, hy - 35, { speed: 1.3 });
       await travel(hx - 120, hy + 35, { speed: 1.3 });
       await travel(hx, hy, { speed: 1.2 });
     },
-    async cerberus() { // Triple energetic dash
+    async cerberus() {
       const hx = px, hy = py;
       await travel(hx + 90, hy - 20, { speed: 1.8 });
       await travel(hx - 90, hy + 20, { speed: 1.8 });
       await travel(hx, hy, { speed: 1.8 });
-      fxAt('✦', 0, -34, { size: 18 });
+      fxAt('✦', 0, -38, { size: 18 });
     },
-    async phoenix() { // Solar flare spiral rise
-      for (let i = 0; i < 6; i++) fxAt('✦', rand(-34, 34), rand(-20, 20), { dy: -55, size: 16, dur: 1100 });
-      const c = C(); spawnCloud(c.x, c.y + 12, 0);
-      await tAnim([{ transform: 'scale(1)' }, { transform: 'translateY(-48px) rotate(360deg) scale(1.3)', offset: .55 }, { transform: 'none' }], { duration: 950 });
+    async phoenix() {
+      for (let i = 0; i < 6; i++) fxAt('✦', rand(-38, 38), rand(-24, 24), { dy: -55, size: 16, dur: 1100 });
+      const c = C(); spawnCloud(c.x, c.y + 16, 0);
+      await tAnim([{ transform: 'scale(1)' }, { transform: 'translateY(-48px) rotate(360deg) scale(1.28)', offset: .55 }, { transform: 'none' }], { duration: 950 });
     },
-    async kraken() { // Jet-propulsion swirl
-      const c = C();
-      for (let i = 0; i < 4; i++) spawnRiver(c.x + rand(-24, 24), c.y + rand(-12, 20), rand(-30, 30));
-      const [tx, ty] = bounds(rand(40, innerWidth - SZ - 40), rand(100, innerHeight - 180));
-      await travel(tx, ty, { speed: 1.85 });
+    async kraken() {
+      const rc = activeRect(), c = C();
+      for (let i = 0; i < 4; i++) spawnRiver(c.x + rand(-28, 28), c.y + rand(-14, 24), rand(-30, 30));
+      await travel(rand(rc.l, rc.r), rand(rc.t, rc.b), { speed: 1.85 });
     },
-    async thunderbird() { // Storm swoop + minimalist lightning flash
-      const c = C();
+    async thunderbird() {
+      const rc = activeRect(), c = C();
       spawnTrail(
         `<svg viewBox="0 0 32 70" width="32" height="70"><path d="M18 2 L6 34 H17 L12 68 L28 28 H17 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
-        c.x, c.y - 34, 32, 70, { dur: 520, cls: 'cloud' }
+        c.x, c.y - 38, 32, 70, { dur: 520, cls: 'cloud' }
       );
-      const tx = px < innerWidth / 2 ? innerWidth - SZ - 36 : 36;
+      const tx = px < (rc.l + rc.r) / 2 ? rc.r - 12 : rc.l + 12;
       await travel(tx, py, { speed: 1.75 });
     },
-    async dragon() { // Breathes digits of π
+    async dragon() {
       await tAnim([{ transform: 'rotate(0)' }, { transform: `rotate(${-facing * 14}deg) scale(1.15)` }], { duration: 280, fill: 'forwards' });
       [...'3.14159265'].forEach((d, i) => setTimeout(() => {
-        fxAt(d, facing * (34 + i * 22), -10 - i * 3, { dx: facing * 20, dy: -52, size: 18, dur: 1400 });
+        fxAt(d, facing * (42 + i * 24), -12 - i * 3, { dx: facing * 22, dy: -54, size: 18, dur: 1400 });
       }, i * 95));
       await sleep(1450);
     },
@@ -450,6 +537,7 @@
     T.getAnimations().forEach(a => a.cancel());
     [px, py] = bounds(px, py); place();
     idleSince = performance.now(); setState('idle'); busy = false;
+    if (window.SZ_PETS) window.SZ_PETS.addXp(8, 'trick');
   }
 
   addEventListener('keydown', e => {
@@ -465,7 +553,73 @@
 
   addEventListener('resize', () => { [px, py] = bounds(px, py); place(); });
 
-  /* ---------- EQUIP HOOK ---------- */
+  /* ---------- PLAYGROUND HELPER ACTIONS ---------- */
+  async function doJumpPad(padX, padY) {
+    if (!pet || busy) return false;
+    busy = true;
+    await travel(padX - SZ / 2, padY - SZ / 2, { speed: 1.35 });
+    setState('trick');
+    if (live()) { tone(master, 340, ctx.currentTime, .18, { vol: .07 }); tone(master, 680, ctx.currentTime + .08, .25, { vol: .06 }); }
+    if (!reduced) {
+      await tAnim([
+        { transform: 'scale(1.3,.7) translateY(10px)' },
+        { transform: 'translateY(-135px) rotate(360deg) scale(1.08)', offset: .5 },
+        { transform: 'scale(1.2,.82) translateY(6px)', offset: .9 },
+        { transform: 'none' }
+      ], { duration: 920, easing: 'cubic-bezier(.25,.9,.35,1)' });
+    }
+    fxAt('✦ +15 XP', 0, -SZ * .48, { dy: -42, size: 13, dur: 1100 });
+    idleSince = performance.now(); setState('idle'); busy = false;
+    return true;
+  }
+
+  async function doEat(foodX, foodY, xpLabel) {
+    if (!pet || busy) return false;
+    busy = true;
+    await travel(foodX - SZ / 2, foodY - SZ / 2, { speed: 1.35 });
+    setState('trick');
+    if (live()) {
+      tone(master, 520, ctx.currentTime, .08, { type: 'triangle', vol: .06 });
+      tone(master, 660, ctx.currentTime + .12, .1, { type: 'triangle', vol: .06 });
+    }
+    if (!reduced) {
+      await tAnim([
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.18,.86) translateY(4px)' },
+        { transform: 'scale(.95,1.12) translateY(-8px)' },
+        { transform: 'scale(1.14,.88) translateY(4px)' },
+        { transform: 'none' }
+      ], { duration: 520 });
+    }
+    fxAt(xpLabel, 0, -SZ * .48, { dy: -44, size: 13, dur: 1100 });
+    idleSince = performance.now(); setState('idle'); busy = false;
+    return true;
+  }
+
+  async function runSequence(fn) {
+    if (!pet || busy) return false;
+    busy = true;
+    try { await fn({ travel, fxAt, spawnRiver, spawnCloud, spawnDust, sleep, getPet: () => pet, getCenter: C, getSize: () => SZ }); }
+    finally { idleSince = performance.now(); setState('idle'); busy = false; }
+    return true;
+  }
+
+  function setArena(node) {
+    arenaEl = node || null;
+    if (!pet) return;
+    if (arenaEl) {
+      const r = arenaEl.getBoundingClientRect();
+      if (r.width > 80 && r.height > 80) {
+        [px, py] = bounds(r.left + r.width / 2 - SZ / 2, r.top + r.height / 2 - SZ / 2);
+        place();
+      }
+    } else {
+      [px, py] = bounds(px, py);
+      place();
+    }
+  }
+
+  /* ---------- EQUIP & EVENT HOOKS ---------- */
   function setPet(p) {
     stopMove();
     if (!p) { pet = null; el.hidden = true; return; }
@@ -473,21 +627,49 @@
     pet = p;
     el.dataset.habitat = p.h;
     el.dataset.id = p.id;
-    F.innerHTML = svg(p.id, 108);
-    el.title = p.n + ' · Click to pet · Space for trick';
+    applyGrowth(false);
+    const evolved = window.SZ_PETS && window.SZ_PETS.getStage(p.id).evolved;
+    F.innerHTML = render(p.id, evolved ? 158 : 108, evolved);
     el.hidden = false;
-    if (first) { px = innerWidth - 170; py = innerHeight - 205; [px, py] = bounds(px, py); place(); }
+    if (arenaEl) {
+      setArena(arenaEl);
+    } else if (first) {
+      px = innerWidth - SZ - 44; py = innerHeight - SZ - 96; [px, py] = bounds(px, py); place();
+    } else {
+      [px, py] = bounds(px, py); place();
+    }
     wake(); setState('idle');
     T.animate([{ transform: 'scale(.35) translateY(16px)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'ease-out' });
   }
 
-  addEventListener('sztab', () => {
+  addEventListener('szpet', e => setPet(e.detail));
+  addEventListener('szgrowth', e => {
+    if (!e.detail.justEvolved) applyGrowth(true);
+  });
+  addEventListener('szevolve', e => playEvolution(e.detail.pet));
+  addEventListener('sztab', e => {
+    if (e.detail === 'playground') {
+      requestAnimationFrame(() => setArena($('#pgArena')));
+      return;
+    }
+    setArena(null);
     if (!pet || busy || reduced) return;
     const x = clamp(px + rand(-180, 180), 28, innerWidth - SZ - 28);
     const y = clamp(rand(110, innerHeight - 190), 84, innerHeight - SZ - 96);
     travel(x, y, { speed: .95 });
   });
 
-  addEventListener('szpet', e => setPet(e.detail));
+  window.SZ_ROAM = {
+    setArena,
+    travel,
+    doJumpPad,
+    doEat,
+    doTrick: runTrick,
+    runSequence,
+    isBusy: () => busy,
+    fxAt,
+  };
+
   if (window.szActivePet) setPet(window.szActivePet);
+  if (location.hash === '#playground') requestAnimationFrame(() => setArena($('#pgArena')));
 })();
