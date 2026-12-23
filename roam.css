@@ -4,14 +4,14 @@
 #roamPet{position:fixed;left:0;top:0;width:46px;height:46px;z-index:57;cursor:pointer;will-change:transform;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #roamPet[hidden]{display:none}
 .rp-trick,.rp-face{width:46px;height:46px;display:grid;place-items:center;font-size:2.1rem;line-height:1}
-.rp-face{filter:drop-shadow(0 4px 2px rgba(0,0,0,.3))}
-[data-theme="space"] .rp-face{filter:drop-shadow(0 0 8px rgba(111,140,255,.6))}
+.rp-face{filter:drop-shadow(0 3px 2px rgba(0,0,0,.18))}
+[data-theme="space"] .rp-face{filter:drop-shadow(0 0 8px rgba(168,85,247,.45))}
 
-.rp-fx{position:fixed;z-index:57;pointer-events:none;transform:translate(-50%,-50%);opacity:0;font-weight:700;font-family:"IBM Plex Mono",monospace;color:var(--orange);white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.15)}
-[data-theme="space"] .rp-fx{color:#aab8ff;font-family:"Space Mono",monospace;text-shadow:0 0 8px rgba(111,140,255,.7)}
-.rp-ping{position:fixed;z-index:56;pointer-events:none;width:46px;height:46px;border-radius:50%;border:3px solid var(--orange)}
-[data-theme="space"] .rp-ping{border-color:#6f8cff;box-shadow:0 0 14px #6f8cff}
+.rp-fx{position:fixed;z-index:57;pointer-events:none;transform:translate(-50%,-50%);opacity:0;font-weight:700;font-family:"IBM Plex Mono",monospace;color:#141414;white-space:nowrap}
+[data-theme="space"] .rp-fx{color:#c084fc;font-family:"Space Mono",monospace;text-shadow:0 0 8px rgba(168,85,247,.6)}
+.rp-ping{position:fixed;z-index:56;pointer-events:none;width:46px;height:46px;border-radius:50%;border:1.5px solid #141414}
+[data-theme="space"] .rp-ping{border-color:#a855f7;box-shadow:0 0 12px rgba(168,85,247,.6)}
 .rp-tongue{position:fixed;height:5px;margin-top:-2px;background:#e0566a;border-radius:3px;pointer-events:none;z-index:56;transform-origin:0 50%}
-.rp-moon{position:fixed;z-index:55;pointer-events:none;font-size:90px;line-height:1;opacity:0;filter:drop-shadow(0 0 30px rgba(255,240,180,.7))}
+.rp-moon{position:fixed;z-index:55;pointer-events:none;font-size:90px;line-height:1;opacity:0;filter:drop-shadow(0 0 30px rgba(255,240,180,.5))}
 
 @media (prefers-reduced-motion:reduce){#roamPet{transition:none}}

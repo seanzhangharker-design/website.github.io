@@ -70,7 +70,7 @@
     const n = Math.min(380, Math.round(W * H / 5500));
     stars = Array.from({ length: n }, () => {
       const r = Math.random();
-      return { x: Math.random() * W, y: Math.random() * H, z: Math.random() * .9 + .1, p: Math.random() * 6.28, col: r < .12 ? '#aab8ff' : r < .3 ? '#6f8cff' : r < .38 ? '#7a5cff' : '#ffffff' };
+      return { x: Math.random() * W, y: Math.random() * H, z: Math.random() * .9 + .1, p: Math.random() * 6.28, col: r < .14 ? '#a855f7' : r < .24 ? '#c084fc' : '#ffffff' };
     });
   }
   let lastY = 0, vel = 0, drift = 0;
@@ -96,7 +96,7 @@
     shooters = shooters.filter(s => s.life > 0);
     for (const s of shooters) {
       const g = c.createLinearGradient(s.x, s.y, s.x - s.vx * 9, s.y - s.vy * 9);
-      g.addColorStop(0, `rgba(201,211,245,${s.life * .8})`); g.addColorStop(1, 'rgba(111,140,255,0)');
+      g.addColorStop(0, `rgba(245,245,247,${s.life * .8})`); g.addColorStop(1, 'rgba(168,85,247,0)');
       c.strokeStyle = g; c.lineWidth = 1.6; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - s.vx * 9, s.y - s.vy * 9); c.stroke();
       s.x += s.vx; s.y += s.vy; s.life -= .018;
     }
@@ -159,7 +159,7 @@
     s.style.setProperty('--dx', (Math.random() - .5) * spread + 'px');
     s.style.setProperty('--dy', Math.random() * spread + 10 + 'px');
     s.style.setProperty('--rot', (Math.random() - .5) * 240 + 'deg');
-    s.style.color = ['var(--orange)', 'var(--mustard)', 'var(--teal)'][Math.floor(Math.random() * 3)];
+    s.style.color = isSpaceNow() ? (Math.random() < .65 ? '#a855f7' : '#e5e5ea') : '#141414';
     document.body.appendChild(s); setTimeout(() => s.remove(), 950);
   }
   function burst(x, y, n = 24) { for (let i = 0; i < n; i++) spark(x, y, 260); }
