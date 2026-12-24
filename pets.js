@@ -1,35 +1,52 @@
 /* =========================================================
-   pets.js — Real-Life Dog RNG, Collection, Growth & Evolution
+   pets.js — Real-Life Dog RNG, Custom Naming, Collection & Growth
    Tiers: Common 55% · Uncommon 28% · Rare 12% · Ultra Rare 5%
-   Growth: 0–39 XP (Puppy) -> 40–99 XP (Junior) -> 100+ XP (Champion Adult)
    ========================================================= */
 (() => {
   const { TIERS, LIST: PETS, byId, render } = window.SZ_CREATURES;
   const EVOLVE_XP = 100;
 
-  let S = { owned: {}, xp: {}, active: null, rolls: 0 };
+  let S = { owned: {}, xp: {}, names: {}, active: null, rolls: 0 };
   try {
     const saved = JSON.parse(localStorage.getItem('sz-dogs') || 'null');
     if (saved) S = Object.assign(S, saved);
   } catch (e) {}
   if (!S.xp || typeof S.xp !== 'object') S.xp = {};
+  if (!S.names || typeof S.names !== 'object') S.names = {};
   Object.keys(S.owned).forEach(k => { if (!byId[k]) delete S.owned[k]; });
   if (S.active && !byId[S.active]) S.active = Object.keys(S.owned)[0] || null;
   const save = () => { try { localStorage.setItem('sz-dogs', JSON.stringify(S)); } catch (e) {} };
 
-  /* ---------- growth & evolution math ---------- */
+  const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+  /* ---------- growth & naming ---------- */
   function getXp(id) { return Math.max(0, Math.floor(S.xp[id] || 0)); }
   function getStage(id) {
     const xp = getXp(id);
     if (xp >= EVOLVE_XP) {
-      return { stage: 3, label: 'Champion Adult', evolved: true, scale: 1.38, pct: 100, xp, next: EVOLVE_XP };
+      return { stage: 3, label: 'Champion Adult', evolved: true, scale: 1.34, pct: 100, xp, next: EVOLVE_XP };
     }
     if (xp >= 40) {
-      return { stage: 2, label: 'Junior', evolved: false, scale: +(1.14 + ((xp - 40) / 60) * .26).toFixed(3), pct: xp, xp, next: EVOLVE_XP };
+      return { stage: 2, label: 'Junior', evolved: false, scale: +(1.10 + ((xp - 40) / 60) * .22).toFixed(3), pct: xp, xp, next: EVOLVE_XP };
     }
-    return { stage: 1, label: 'Puppy', evolved: false, scale: +(0.90 + (xp / 40) * .24).toFixed(3), pct: xp, xp, next: EVOLVE_XP };
+    return { stage: 1, label: 'Puppy', evolved: false, scale: +(0.88 + (xp / 40) * .22).toFixed(3), pct: xp, xp, next: EVOLVE_XP };
   }
-  const displayName = p => (p && getStage(p.id).evolved ? p.en : p?.n || '');
+  function getCustomName(id) { return (S.names[id] || '').trim(); }
+  function setCustomName(id, raw) {
+    if (!byId[id]) return '';
+    const clean = String(raw || '').trim().slice(0, 22);
+    if (clean) S.names[id] = clean;
+    else delete S.names[id];
+    save();
+    dispatchEvent(new CustomEvent('szrename', { detail: { id, name: clean } }));
+    return clean;
+  }
+  const displayName = p => {
+    if (!p) return '';
+    const custom = getCustomName(p.id);
+    if (custom) return custom;
+    return getStage(p.id).evolved ? p.en : p.n;
+  };
   const displayQuote = p => (p && getStage(p.id).evolved ? p.eq : p?.q || '');
 
   /* ---------- sound ---------- */
@@ -53,7 +70,7 @@
     <div class="pet-pop" id="petPop" hidden></div>
     <div class="pet-book mono" id="petBook" hidden></div>
     <button class="pet-btn mono" id="ballBtn" aria-label="Throw a ball for your dog" title="Spawn / throw tennis ball (B)">🎾 Ball</button>
-    <button class="pet-btn mono" id="petBookBtn" aria-label="Open dog collection" title="Collection">📖 <span id="petCount"></span></button>
+    <button class="pet-btn mono" id="petBookBtn" aria-label="Open dog collection" title="Collection &amp; Rename">📖 <span id="petCount"></span></button>
     <button class="pet-btn pet-roll mono" id="rollPet" title="Adopt a random dog (P)">🐾 Adopt Dog</button>`;
   document.body.appendChild(root);
   const pop = $('#petPop'), book = $('#petBook');
@@ -87,13 +104,14 @@
       detail: { pet: p, xp: after, delta: amount, reason, info, justEvolved, grewStage }
     }));
 
+    const nm = displayName(p);
     if (justEvolved) {
       evolveChime();
-      say(`✦ ${p.n} grew into ${p.en}!`);
+      say(`✦ ${nm} grew into a full Champion!`);
       dispatchEvent(new CustomEvent('szevolve', { detail: { pet: p, info } }));
     } else if (grewStage) {
       chime(2);
-      say(`${p.n} grew larger!`);
+      say(`${nm} grew larger!`);
     }
     return { xp: after, info, justEvolved, grewStage };
   }
@@ -101,12 +119,20 @@
   function renderCount() { $('#petCount').textContent = Object.keys(S.owned).length + '/' + PETS.length; }
   function renderBook() {
     const odds = TIERS.map(t => `${t.name} ${t.w}%`).join(' · ');
-    book.innerHTML = `<h4>Dog Collection</h4><div class="pet-grid">` + PETS.map(p => {
+    const cur = byId[S.active];
+    const renameBar = cur ? `
+      <form class="pet-rename" data-rename="${cur.id}">
+        <input class="pet-name-input mono" type="text" maxlength="22" placeholder="Name your ${esc(cur.n)}…" value="${esc(getCustomName(cur.id))}" aria-label="Name your dog">
+        <button class="btn mono" type="submit">Save</button>
+      </form>` : '';
+
+    book.innerHTML = `<h4>Dog Collection</h4>${renameBar}<div class="pet-grid">` + PETS.map(p => {
       const n = S.owned[p.id], tier = TIERS[p.t].id, st = getStage(p.id);
       if (!n) return `<div class="pet-cell locked" title="Undiscovered"><span>?</span></div>`;
-      const name = st.evolved ? p.en : p.n;
+      const custom = getCustomName(p.id);
+      const label = custom ? `${custom} (${p.n})` : (st.evolved ? p.en : p.n);
       const badge = st.evolved ? `<b class="ev-star" title="Fully Grown">✦</b>` : '';
-      return `<button class="pet-cell tier-${tier}${S.active === p.id ? ' on' : ''}${st.evolved ? ' is-evolved' : ''}" data-equip="${p.id}" title="${name} (${TIERS[p.t].name} · ${st.label}) — click to equip">${render(p.id, 56, st.evolved)}${badge}${n > 1 ? `<i>×${n}</i>` : ''}</button>`;
+      return `<button class="pet-cell tier-${tier}${S.active === p.id ? ' on' : ''}${st.evolved ? ' is-evolved' : ''}" data-equip="${p.id}" title="${esc(label)} · ${TIERS[p.t].name} — click to equip">${render(p.id, 56, st.evolved)}${badge}${n > 1 ? `<i>×${n}</i>` : ''}</button>`;
     }).join('') + `</div><p class="small">Rolls: ${S.rolls} · Throw the ball or press Space to grow</p><p class="small odds">${odds}</p>`;
   }
   const closeAll = () => { pop.hidden = true; book.hidden = true; };
@@ -140,11 +166,17 @@
     const st = getStage(p.id);
     save(); renderCount(); broadcast(true);
     pop.className = 'pet-pop tier-' + tier.id;
+    const curCustom = getCustomName(p.id);
     pop.innerHTML = `
       <div class="reel big">${render(p.id, 128, st.evolved)}</div>
       <p class="mono tier-label">${tier.name.toUpperCase()}${st.evolved ? ' · CHAMPION' : ''}${isNew ? ' · NEW' : ' · ×' + S.owned[p.id]}</p>
-      <h4>${displayName(p)}</h4>
-      <p class="small">“${displayQuote(p)}”</p>
+      <h4 id="popDogName">${esc(displayName(p))}</h4>
+      <p class="mono small" id="popDogBreed"${curCustom ? '' : ' hidden'}>${esc(p.n)}</p>
+      <p class="small">“${esc(displayQuote(p))}”</p>
+      <form class="pet-rename" data-rename="${p.id}">
+        <input class="pet-name-input mono" type="text" maxlength="22" placeholder="Give a name…" value="${esc(curCustom)}" aria-label="Name your dog">
+        <button class="btn mono" type="submit">Name</button>
+      </form>
       <div class="pet-actions">
         <button class="btn mono" data-act="ball">🎾 Throw Ball</button>
         <button class="btn ghost mono" data-act="again">Adopt again</button>
@@ -158,6 +190,23 @@
   $('#rollPet').onclick = roll;
   $('#ballBtn').onclick = () => window.SZ_BALL && window.SZ_BALL.toss();
   $('#petBookBtn').onclick = () => { pop.hidden = true; renderBook(); book.hidden = !book.hidden; };
+
+  root.addEventListener('submit', e => {
+    const form = e.target.closest('[data-rename]');
+    if (!form) return;
+    e.preventDefault();
+    const id = form.dataset.rename;
+    const inp = form.querySelector('input');
+    const saved = setCustomName(id, inp.value);
+    const p = byId[id];
+    const h4 = $('#popDogName', pop);
+    const sub = $('#popDogBreed', pop);
+    if (h4 && p) h4.textContent = displayName(p);
+    if (sub && p) { sub.textContent = p.n; sub.hidden = !saved; }
+    if (!book.hidden) renderBook();
+    say(saved ? `Named your ${p.n} “${saved}”!` : `Reset name to ${p.n}`);
+  });
+
   root.addEventListener('click', e => {
     const eq = e.target.closest('[data-equip]');
     if (eq) {
@@ -185,6 +234,8 @@
     getActive: () => byId[S.active] || null,
     getXp,
     getStage,
+    getCustomName,
+    setCustomName,
     displayName,
     displayQuote,
     addXp,

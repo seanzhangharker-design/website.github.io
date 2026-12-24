@@ -28,7 +28,7 @@
   </svg>`;
   document.body.appendChild(ball);
 
-  let active = false, grabbing = false, raf = 0;
+  let active = false, grabbing = false, heldByDog = false, raf = 0;
   let x = 200, y = 200, vx = 0, vy = 0, rot = 0;
   let lastPtrX = 0, lastPtrY = 0, lastPtrT = 0, chaseTimer = 0, chaseToken = 0;
 
@@ -54,34 +54,45 @@
 
   function triggerChase() {
     clearTimeout(chaseTimer);
-    if (!active || grabbing || !window.SZ_PETS?.getActive() || !window.SZ_ROAM) return;
+    if (!active || grabbing || heldByDog || !window.SZ_PETS?.getActive() || !window.SZ_ROAM) return;
     const my = ++chaseToken;
     chaseTimer = setTimeout(async () => {
-      if (my !== chaseToken || !active || grabbing) return;
-      const ok = await window.SZ_ROAM.chaseBall(
-        () => ({ x, y, active: active && !grabbing && my === chaseToken }),
+      if (my !== chaseToken || !active || grabbing || heldByDog) return;
+      const dropPos = await window.SZ_ROAM.chaseBall(
+        () => ({ x, y, active: active && !grabbing && !heldByDog && my === chaseToken }),
         dir => {
-          // Dog playfully bats the ball across the screen so the chase continues!
           const toCenter = x < innerWidth * .25 ? 1 : (x > innerWidth * .75 ? -1 : (dir || (Math.random() < .5 ? 1 : -1)));
           vx = toCenter * (11 + Math.random() * 7);
           vy = -(10 + Math.random() * 6);
           bounceSfx(13);
+        },
+        () => {
+          // Dog caught it in its mouth! Hide the loose ball while dog carries it back
+          heldByDog = true;
+          ball.hidden = true;
+          window.SZ_PETS?.addXp(15, 'fetch');
         }
       );
-      if (ok && my === chaseToken && active && !grabbing) {
-        // Celebratory pop-up toss when finally caught!
-        vx = (innerWidth / 2 - x) * .025;
-        vy = -11 - Math.random() * 3;
-        bounceSfx(11);
-        window.SZ_PETS?.addXp(15, 'fetch');
-        window.SZ_ROAM?.fxAt('CAUGHT! +15 XP', 0, -64, { dy: -44, size: 12, dur: 1200 });
+      if (dropPos && my === chaseToken && active) {
+        // Dog drops the ball gently from its mouth ready for your next throw!
+        heldByDog = false;
+        x = dropPos.x; y = dropPos.y;
+        vx = (Math.random() - .5) * 4.5;
+        vy = -3.5;
+        ball.hidden = false;
+        renderBall();
+        if (!raf) raf = requestAnimationFrame(step);
+        bounceSfx(6);
+      } else if (heldByDog && my === chaseToken) {
+        heldByDog = false;
+        if (active) ball.hidden = false;
       }
     }, 180);
   }
 
   function step() {
     if (!active) { raf = 0; return; }
-    if (!grabbing) {
+    if (!grabbing && !heldByDog) {
       vy += GRAV;
       x += vx;
       y += vy;
@@ -109,6 +120,14 @@
 
   function spawnOrToss() {
     if (document.body.classList.contains('locked')) return;
+    if (heldByDog) {
+      const mp = window.SZ_ROAM?.getMouthScreenPos?.();
+      if (mp) { x = mp.x; y = mp.y; }
+      heldByDog = false;
+      ++chaseToken;
+      window.SZ_ROAM?.stopChase?.();
+      ball.hidden = false;
+    }
     if (!active) {
       active = true;
       ball.hidden = false;
@@ -128,7 +147,7 @@
   }
 
   function stow() {
-    active = false; grabbing = false; ++chaseToken;
+    active = false; grabbing = false; heldByDog = false; ++chaseToken;
     clearTimeout(chaseTimer);
     window.SZ_ROAM?.stopChase?.();
     ball.hidden = true;
@@ -176,6 +195,6 @@
     toss: spawnOrToss,
     stow,
     isActive: () => active,
-    getPos: () => (active ? { x, y } : null),
+    getPos: () => (active && !heldByDog ? { x, y } : null),
   };
 })();

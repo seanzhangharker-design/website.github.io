@@ -5,9 +5,10 @@
        - Full rotary gallop: front & hind leg swing, spine arch/stretch,
          ear bounce, tail stream, synced paw footsteps & dust puffs
        - Idle: continuous happy tail wag, gentle breathing, head tracking
-       - Laying down / Sleeping: tucked legs, lowered torso, slow breath, z's
-   • Continuous real-time 60fps pursuit when chasing the thrown ball
-     with multi-bounce playful fetch rallies!
+       - Resting / Sleeping: natural un-squished posture nestled in a
+         minimalist dog bed with a tucked blanket, slow breath & floating z's
+   • Continuous real-time 60fps pursuit when chasing the thrown ball,
+     holding the tennis ball visibly in its mouth on catch!
    ========================================================= */
 (() => {
   const { byId } = window.SZ_CREATURES;
@@ -16,7 +17,7 @@
 
   const el = document.createElement('div');
   el.id = 'roamPet'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = `<div class="rp-shadow"></div><div class="rp-lift"><div class="rp-grow"><div class="rp-tilt"><div class="rp-trick"><div class="rp-face"><canvas class="rp-canvas" width="240" height="240"></canvas></div></div></div></div></div>`;
+  el.innerHTML = `<div class="rp-shadow"></div><div class="rp-lift"><div class="rp-grow"><div class="rp-tilt"><div class="rp-trick"><div class="rp-face"><canvas class="rp-canvas" width="240" height="240"></canvas></div></div></div></div></div><span class="rp-nametag mono" hidden></span>`;
   document.body.appendChild(el);
 
   const SHADOW = el.querySelector('.rp-shadow');
@@ -25,11 +26,13 @@
   const T = el.querySelector('.rp-trick');
   const F = el.querySelector('.rp-face');
   const CV = el.querySelector('.rp-canvas');
+  const TAG = el.querySelector('.rp-nametag');
   const G = CV.getContext('2d');
 
   let pet = null, px = 0, py = 0, busy = false, moveId = 0;
   let idleSince = performance.now(), state = 'idle', hinted = false, facing = -1;
   let pointerX = innerWidth / 2, pointerY = innerHeight / 2;
+  let holdingBall = false;
 
   /* ---------- REAL-TIME MESH ANIMATOR STATE ---------- */
   const COLS = 10, ROWS = 8;
@@ -37,7 +40,8 @@
   let activeImg = null; // { img, bx, by, bw, bh, scale, ox, oy }
   let gallopPhase = 0;
   let runBlend = 0;     // 0 = idle, 1 = full gallop
-  let restBlend = 0;    // 0 = standing, 1 = laying down
+  let restBlend = 0;    // 0 = standing, 1 = resting on bed
+  let sleepBlend = 0;   // 0 = awake/resting, 1 = deeply asleep under blanket
   let curSpeed = 0;     // normalized 0..1.5
   let lastStepHalf = 0; // tracks footstrike triggers for synced footsteps + dust
   let animRaf = 0, lastFrame = performance.now();
@@ -147,6 +151,126 @@
     G.restore();
   }
 
+  /* ---------- DRAW TENNIS BALL IN MOUTH & COZY SLEEP BED ---------- */
+  function getMouthCanvasPos(d, rb, liftY, headY) {
+    const [mu, mv] = pet?.mouth || [.07, .27];
+    const mx = d.ox + mu * d.bw * d.fit - rb * 5;
+    const my = d.oy + mv * d.bh * d.fit - liftY + headY;
+    return [mx, my];
+  }
+
+  function getMouthScreenPos() {
+    if (!activeImg) return C();
+    const d = activeImg;
+    const [mx, my] = getMouthCanvasPos(d, 0, 0, 0);
+    const rect = CV.getBoundingClientRect();
+    const nx = mx / 240;
+    const sx = facing > 0 ? rect.right - nx * rect.width : rect.left + nx * rect.width;
+    const sy = rect.top + (my / 240) * rect.height;
+    return { x: sx, y: sy };
+  }
+
+  function drawMouthBall(mx, my) {
+    const r = 11.5;
+    G.save();
+    G.translate(mx, my);
+    // Soft contact shadow where jaws grip the ball
+    G.fillStyle = 'rgba(0,0,0,.3)';
+    G.beginPath(); G.ellipse(2.5, 2, r * .92, r * .82, 0, 0, Math.PI * 2); G.fill();
+    // 3D shaded tennis ball
+    const gr = G.createRadialGradient(-3.5, -3.5, 1.2, 0, 0, r);
+    gr.addColorStop(0, '#f3ff7a');
+    gr.addColorStop(.55, '#c4e629');
+    gr.addColorStop(1, '#769c0c');
+    G.fillStyle = gr;
+    G.beginPath(); G.arc(0, 0, r, 0, Math.PI * 2); G.fill();
+    G.strokeStyle = '#4c6607'; G.lineWidth = 1; G.stroke();
+    // Classic white tennis seam
+    G.strokeStyle = 'rgba(255,255,255,.92)'; G.lineWidth = 1.6; G.lineCap = 'round';
+    G.beginPath();
+    G.moveTo(-r * .58, -r * .65); G.bezierCurveTo(-r * .1, -r * .2, -r * .1, r * .2, -r * .58, r * .65);
+    G.moveTo(r * .58, -r * .65); G.bezierCurveTo(r * .1, -r * .2, r * .1, r * .2, r * .58, r * .65);
+    G.stroke();
+    G.restore();
+  }
+
+  function bedMetrics(d) {
+    const cx = 120;
+    const footY = d.oy + d.bh * d.fit;
+    const rx = clamp(d.bw * d.fit * .58, 66, 98);
+    return { cx, cy: footY - 4, footY, rx, ry: 22 };
+  }
+
+  function drawSleepBedBack(d, alpha) {
+    if (alpha <= .02) return;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const { cx, cy, rx, ry } = bedMetrics(d);
+    G.save();
+    G.globalAlpha = alpha * .95;
+    // Soft outer cushion base + back bolster rim
+    G.fillStyle = dark ? '#0b0713' : '#f5f5f5';
+    G.strokeStyle = dark ? '#a855f7' : '#111111';
+    G.lineWidth = 1.6;
+    G.beginPath(); G.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); G.fill(); G.stroke();
+    // Inner cushion seam
+    G.globalAlpha = alpha * .42;
+    G.lineWidth = 1;
+    G.setLineDash([4, 4]);
+    G.beginPath(); G.ellipse(cx, cy - 1, rx * .80, ry * .68, 0, 0, Math.PI * 2); G.stroke();
+    G.restore();
+  }
+
+  function drawSleepForeground(d, restA, sleepA, breathLift) {
+    if (restA <= .02 && sleepA <= .02) return;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const { cx, cy, footY, rx, ry } = bedMetrics(d);
+    const strokeCol = dark ? '#a855f7' : '#111111';
+
+    // Cozy tucked minimalist blanket rising gently with slow sleep breath
+    if (sleepA > .02) {
+      const topY = footY - d.bh * d.fit * .33 - breathLift;
+      const lx = cx - rx * .70, rx2 = cx + rx * .74;
+      G.save();
+      G.globalAlpha = sleepA * .96;
+      G.fillStyle = dark ? '#110a1e' : '#ffffff';
+      G.strokeStyle = strokeCol;
+      G.lineWidth = 1.5;
+      G.beginPath();
+      G.moveTo(lx, cy + 4);
+      G.quadraticCurveTo(lx + 4, topY + 2, cx - rx * .32, topY - 4);
+      G.quadraticCurveTo(cx + rx * .12, topY - 8, rx2 - 6, topY + 6);
+      G.quadraticCurveTo(rx2 + 4, cy + 2, rx2 - 8, cy + ry * .72);
+      G.quadraticCurveTo(cx, cy + ry * 1.08, lx + 8, cy + ry * .72);
+      G.closePath();
+      G.fill();
+      G.stroke();
+      // Folded top cuff line on the blanket
+      G.globalAlpha = sleepA * .45;
+      G.lineWidth = 1;
+      G.beginPath();
+      G.moveTo(lx + 10, topY + 8);
+      G.quadraticCurveTo(cx, topY + 1, rx2 - 14, topY + 13);
+      G.stroke();
+      G.restore();
+    }
+
+    // Crisp front lip of the dog bed bolster wrapping around paws/blanket
+    if (restA > .02) {
+      G.save();
+      G.globalAlpha = restA * .95;
+      G.fillStyle = dark ? '#08050f' : '#efefef';
+      G.strokeStyle = strokeCol;
+      G.lineWidth = 1.6;
+      G.beginPath();
+      G.ellipse(cx, cy, rx, ry, 0, 0.08 * Math.PI, 0.92 * Math.PI);
+      G.ellipse(cx, cy + 7, rx * .97, ry * .92, 0, 0.92 * Math.PI, 0.08 * Math.PI, true);
+      G.closePath();
+      G.fill();
+      G.stroke();
+      G.restore();
+    }
+  }
+
   /* ---------- BIOMECHANICAL DOG RENDER LOOP (60fps) ---------- */
   function renderFrame(now) {
     const dt = Math.min(.05, (now - lastFrame) / 1000);
@@ -155,12 +279,13 @@
     if (pet && activeImg && !el.hidden && !isLocked()) {
       const targetRun = state === 'moving' ? clamp(curSpeed, .55, 1.35) : 0;
       const targetRest = (state === 'rest' || state === 'sleep') ? 1 : 0;
+      const targetSleep = state === 'sleep' ? 1 : 0;
       runBlend += (targetRun - runBlend) * Math.min(1, dt * 10);
       restBlend += (targetRest - restBlend) * Math.min(1, dt * 3.5);
+      sleepBlend += (targetSleep - sleepBlend) * Math.min(1, dt * 2.8);
 
       if (runBlend > .02) {
         gallopPhase += dt * (9.5 + runBlend * 6.5);
-        // Synced paw-step sound & dust puff right on each half-stride landing!
         const half = Math.floor(gallopPhase / Math.PI);
         if (half !== lastStepHalf && state === 'moving') {
           lastStepHalf = half;
@@ -188,20 +313,23 @@
         lookY = clamp((ly - c.y) / 260, -1, 1) * 5;
       }
 
-      // Compute vertex grid
       const pts = [];
       const uvs = [];
       const rb = reduced ? 0 : runBlend;
       const rst = reduced ? 0 : restBlend;
+      const slp = reduced ? 0 : sleepBlend;
+      const sleepBreath = Math.sin(tSec * 1.45) * 2.6 * slp;
 
-      // Whole-body gallop airborne arc
       const liftY = rb * (Math.max(0, Math.sin(gallopPhase)) * 14 + 4);
       if (SHADOW) {
-        const shScale = (1 - rb * .18 * Math.max(0, Math.sin(gallopPhase))) * (1 + rst * .16);
+        const shScale = (1 - rb * .18 * Math.max(0, Math.sin(gallopPhase)));
         const scBase = parseFloat(el.style.getPropertyValue('--pet-scale') || '1');
         SHADOW.style.transform = `translateX(-50%) scale(${(scBase * shScale).toFixed(3)})`;
-        SHADOW.style.opacity = (0.85 - rb * 0.28 * Math.max(0, Math.sin(gallopPhase)) + rst * 0.15).toFixed(2);
+        // Hide floor shadow when cozy bed is underneath so it looks crisp
+        SHADOW.style.opacity = ((0.85 - rb * 0.28 * Math.max(0, Math.sin(gallopPhase))) * (1 - rst * .75)).toFixed(2);
       }
+
+      const headBobY = rb > .01 ? Math.sin(gallopPhase - .85) * 7 * rb : (lookY * (1 - rst) + 3.5 * rst);
 
       for (let j = 0; j <= ROWS; j++) {
         const vn = j / ROWS;
@@ -212,61 +340,52 @@
           let x = d.ox + un * d.bw * d.fit;
           let y = d.oy + vn * d.bh * d.fit;
 
-          // 1. Breathing (idle & sleeping)
-          const breathRate = rst > .5 ? 1.8 : 3.0;
-          const breathW = smoothstep(0.95, 0.25, vn) * smoothstep(0.08, 0.35, un) * smoothstep(0.92, 0.65, un);
-          y -= Math.sin(tSec * breathRate) * (2.6 + rst * 1.4) * breathW;
+          // 1. Calm breathing (slower & deeper while asleep — zero squishing!)
+          const breathRate = rst > .5 ? 1.5 : 3.0;
+          const breathW = smoothstep(0.90, 0.25, vn) * smoothstep(0.10, 0.36, un) * smoothstep(0.90, 0.64, un);
+          y -= Math.sin(tSec * breathRate) * (rst > .5 ? 3.2 : 2.2) * breathW;
 
-          // 2. Continuous happy tail wag (rear-upper area)
+          // 2. Tail wag (happy when awake/running, calm soft rest when asleep)
           const tailW = smoothstep(0.70, 0.98, un) * smoothstep(0.75, 0.20, vn);
-          const wagFreq = rb > .2 ? 18 : (rst > .5 ? 2.2 : 9.5);
-          const wagAmp = rb > .2 ? 12 : (rst > .5 ? 1.8 : 8.5);
+          const wagFreq = rb > .2 ? 18 : (rst > .5 ? 1.6 : 9.5);
+          const wagAmp = rb > .2 ? 12 : (rst > .5 ? 1.2 : 8.5);
           y += tailW * Math.sin(tSec * wagFreq) * wagAmp;
           x += tailW * Math.cos(tSec * wagFreq) * (wagAmp * .35);
 
-          // 3. Head curiosity bob / ear bounce
+          // 3. Head curiosity / gentle sleepy chin-dip (no vertical squishing!)
           const headW = smoothstep(0.42, 0.10, un) * smoothstep(0.62, 0.12, vn);
           y += headW * (lookY * (1 - rb) * (1 - rst));
+          if (rst > .01) {
+            // Peaceful rigid settle into the dog bed with natural un-squished proportions
+            y += 6 * rst;
+            y += headW * (3.5 * rst + 2.5 * slp);
+          }
 
           // 4. Rotary Gallop biomechanics (running!)
           if (rb > .01) {
             y -= liftY;
             if (isSitting) {
-              // Bouncy playful hop for sitting Dalmatian
               const stretch = Math.sin(gallopPhase);
               y += (vn - .5) * -stretch * 12 * rb;
               x += (un - .5) * stretch * 8 * rb;
             } else {
-              // Spine arch (gathered) vs stretch (extended)
               const arch = Math.sin(gallopPhase);
               const spineW = 4 * un * (1 - un);
               y -= spineW * arch * 12 * rb;
               x += (0.5 - un) * arch * 14 * rb;
 
-              // Front legs reach forward & sweep back (smooth cosine-blended bottom-left)
               const fLegW = smoothstep(0.50, 0.90, vn) * smoothstep(0.58, 0.28, un);
               x += fLegW * (-Math.cos(gallopPhase) * 26) * rb;
               y -= fLegW * (Math.max(0, Math.sin(gallopPhase)) * 16) * rb;
 
-              // Back legs push off strongly in opposite phase (bottom-right)
               const bLegW = smoothstep(0.50, 0.90, vn) * smoothstep(0.46, 0.72, un);
               const bp = gallopPhase - 2.35;
               x += bLegW * (-Math.cos(bp) * 28) * rb;
               y -= bLegW * (Math.max(0, Math.sin(bp)) * 17) * rb;
 
-              // Ears & muzzle bounce slightly lagged behind gallop
               y += headW * Math.sin(gallopPhase - .85) * 7 * rb;
-              x -= headW * 5 * rb; // eager forward lean!
+              x -= headW * 5 * rb;
             }
-          }
-
-          // 5. Resting / Laying Down (tuck legs smoothly under belly, lower torso & head)
-          if (rst > .01) {
-            const legTuck = smoothstep(0.56, 0.96, vn);
-            y += 18 * rst; // settle onto floor shadow
-            y -= legTuck * 24 * rst; // fold legs neatly underneath
-            x += legTuck * (0.5 - un) * 16 * rst;
-            y += headW * 11 * rst; // rest chin down gently
           }
 
           pts.push([x, y]);
@@ -275,6 +394,12 @@
       }
 
       G.clearRect(0, 0, 240, 240);
+      // Layer 1: Cozy minimalist dog bed cushion behind the dog
+      if (rst > .02) drawSleepBedBack(d, rst);
+
+      // Layer 2: Natural, un-squished dog photo (gentle dimming only when deeply asleep)
+      G.save();
+      if (slp > .05) G.filter = `brightness(${(1 - slp * .08).toFixed(2)})`;
       const stride = COLS + 1;
       for (let j = 0; j < ROWS; j++) {
         for (let i = 0; i < COLS; i++) {
@@ -288,13 +413,36 @@
           drawTri(d.img, p00[0], p00[1], p11[0], p11[1], p01[0], p01[1], t00[0], t00[1], t11[0], t11[1], t01[0], t01[1]);
         }
       }
+      G.restore();
+
+      // Layer 3: Front bed bolster rim + tucked blanket when sleeping
+      if (rst > .02 || slp > .02) drawSleepForeground(d, rst, slp, sleepBreath);
+
+      // Draw the tennis ball right in the dog's mouth when caught!
+      if (holdingBall) {
+        const [mx, my] = getMouthCanvasPos(d, rb, liftY, headBobY);
+        drawMouthBall(mx, my);
+      }
     }
 
     animRaf = requestAnimationFrame(renderFrame);
   }
   animRaf = requestAnimationFrame(renderFrame);
 
-  /* ---------- GROWTH & SCALE ---------- */
+  /* ---------- GROWTH, SCALE & CUSTOM NAME TAG ---------- */
+  function syncNameTag() {
+    if (!pet || !window.SZ_PETS) return;
+    const custom = window.SZ_PETS.getCustomName(pet.id);
+    const label = window.SZ_PETS.displayName(pet);
+    el.title = label + ' · Click to pet · Space for trick';
+    if (custom) {
+      TAG.textContent = custom;
+      TAG.hidden = false;
+    } else {
+      TAG.hidden = true;
+    }
+  }
+
   function applyGrowth(animateBump = false) {
     if (!pet || !window.SZ_PETS) return;
     const st = window.SZ_PETS.getStage(pet.id);
@@ -307,7 +455,7 @@
     const sc = evolved ? 1.05 : st.scale;
     el.style.setProperty('--pet-scale', sc.toFixed(3));
     GROW.style.transform = `scale(${sc.toFixed(3)})`;
-    el.title = window.SZ_PETS.displayName(pet) + ' · Click to pet · Space for trick';
+    syncNameTag();
     if (animateBump && !reduced) {
       T.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 360 });
     }
@@ -395,7 +543,12 @@
   const tAnim = (kf, o) => T.animate(kf, o).finished;
 
   /* ---------- SMOOTH MOVEMENT (click / scroll / tricks) ---------- */
-  let moveRaf = 0, chaseCancel = null;
+  let moveRaf = 0, chaseCancel = null, carryToken = 0, carryCancel = null;
+  function cancelCarry() {
+    ++carryToken;
+    holdingBall = false;
+    if (carryCancel) { const fn = carryCancel; carryCancel = null; fn(); }
+  }
   function stopMove() {
     ++moveId;
     if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
@@ -450,8 +603,9 @@
   }
 
   /* ---------- CONTINUOUS REAL-TIME BALL PURSUIT (MULTI-BOUNCE RALLY!) ---------- */
-  function chaseBall(getTarget, onBoop) {
+  function chaseBall(getTarget, onBoop, onCatch) {
     if (!pet || isLocked()) return Promise.resolve(false);
+    cancelCarry();
     stopMove();
     const my = moveId;
     busy = true;
@@ -465,7 +619,7 @@
     let prev = startAt;
 
     return new Promise(res => {
-      chaseCancel = () => { curSpeed = 0; busy = false; setState('idle'); res(false); };
+      chaseCancel = () => { holdingBall = false; curSpeed = 0; busy = false; setState('idle'); res(false); };
       function pursue(now) {
         if (my !== moveId || !pet || isLocked()) {
           chaseCancel = null; curSpeed = 0; busy = false; setState('idle'); res(false); return;
@@ -474,7 +628,6 @@
         prev = now;
 
         const target = getTarget();
-        // Chase smoothly for up to 16 seconds while the ball is active!
         if (!target || !target.active || now - startAt > 16000) {
           chaseCancel = null; curSpeed = 0; busy = false; idleSince = performance.now(); setState('idle'); res(false); return;
         }
@@ -484,7 +637,6 @@
         const dx = tx - c.x, dy = (ty - SZ * .15) - c.y;
         const dist = Math.hypot(dx, dy);
 
-        // Steering acceleration with realistic inertia & snappy turns
         const maxSpd = 460 + (pet.id === 'bordercollie' || pet.id === 'dalmatian' || pet.id === 'corgi' ? 95 : 0);
         const desiredVx = (dx / (dist || 1)) * maxSpd;
         const desiredVy = (dy / (dist || 1)) * maxSpd;
@@ -502,12 +654,10 @@
         face(vx);
         setTilt(Math.sin(gallopPhase) * 7, facing * 13, clamp(vy / 500 * 14 * facing, -14, 14));
 
-        // Did the dog reach the ball?
         const catchRadius = SZ * .46;
         if (dist < catchRadius && now - lastBoopAt > 520) {
           lastBoopAt = now;
           if (boopsLeft > 0) {
-            // Playful nose-boop! Bat the ball across the screen & keep chasing!
             boopsLeft--;
             playBark();
             onBoop && onBoop(facing);
@@ -516,24 +666,30 @@
               T.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14,.88) translateY(-10px)', offset: .4 }, { transform: 'none' }], { duration: 260 });
             }
           } else {
-            // Final triumphant catch!
+            // Final catch: clamp the tennis ball in the dog's mouth & proudly trot back!
             chaseCancel = null;
-            curSpeed = 0;
+            const cid = ++carryToken;
+            holdingBall = true;
+            carryCancel = () => { holdingBall = false; busy = false; res(false); };
+            onCatch && onCatch();
             playBark();
-            setState('trick');
-            const finish = () => {
+            fxAt('CAUGHT! +15 XP', 0, -SZ * .48, { dy: -42, size: 12, dur: 1200 });
+            (async () => {
+              const homeX = clamp(innerWidth * .5 - SZ / 2 + rand(-90, 90), 28, innerWidth - SZ - 28);
+              const homeY = clamp(innerHeight * .62 - SZ / 2, 100, innerHeight - SZ - 96);
+              // Trot proudly toward center holding the ball in its mouth!
+              await travel(homeX, homeY, { speed: .95 });
+              if (cid !== carryToken) return;
+              await sleep(1100); // Proud pause with ball still visibly in mouth
+              if (cid !== carryToken) return;
+              const dropPos = getMouthScreenPos();
+              carryCancel = null;
+              holdingBall = false;
               busy = false;
               idleSince = performance.now();
               setState('idle');
-              res(true);
-            };
-            if (!reduced) {
-              T.animate([
-                { transform: 'scale(1)' },
-                { transform: 'scale(1.18,.84) translateY(-22px)', offset: .45 },
-                { transform: 'none' }
-              ], { duration: 420 }).onfinish = finish;
-            } else finish();
+              res(dropPos);
+            })();
             return;
           }
         }
@@ -740,7 +896,9 @@
 
   /* ---------- EQUIP HOOK ---------- */
   async function setPet(p) {
+    cancelCarry();
     stopMove();
+    busy = false;
     if (!p) { pet = null; activeImg = null; el.hidden = true; return; }
     const first = !pet;
     pet = p;
@@ -756,6 +914,7 @@
   }
 
   addEventListener('szpet', e => setPet(e.detail));
+  addEventListener('szrename', () => syncNameTag());
   addEventListener('szgrowth', e => { if (!e.detail.justEvolved) applyGrowth(true); });
   addEventListener('szevolve', e => playEvolution(e.detail.pet));
   addEventListener('sztab', () => {
@@ -768,7 +927,10 @@
   window.SZ_ROAM = {
     travel,
     chaseBall,
-    stopChase: stopMove,
+    stopChase: () => { cancelCarry(); stopMove(); busy = false; setState('idle'); },
+    dropBall: () => { cancelCarry(); },
+    isHoldingBall: () => holdingBall,
+    getMouthScreenPos,
     doTrick: runTrick,
     isBusy: () => busy,
     fxAt,
