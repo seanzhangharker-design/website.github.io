@@ -1,49 +1,62 @@
 /* =========================================================
-   roam.js — 3D Mythical Companion Engine (Growth, Evolution & Playground)
-   • Sculpted 3D creatures that grow larger with XP and evolve at 100 XP
-     into larger studio-rendered 3D artwork
-   • Habitat movement: run (land) · swim + river lines/audio (sea) · fly + clouds/wind (sky)
-   • Idle -> Laying down / Resting -> Sleeping when untouched
-   • Seamlessly enters the Playground arena when on the #playground tab
+   roam.js — Real-Time Animated 3D-Mesh Real Dog Companion
+   • Loads real transparent dog cutouts onto a 60fps <canvas> mesh
+     that smoothly animates:
+       - Full rotary gallop: front & hind leg swing, spine arch/stretch,
+         ear bounce, tail stream, synced paw footsteps & dust puffs
+       - Idle: continuous happy tail wag, gentle breathing, head tracking
+       - Laying down / Sleeping: tucked legs, lowered torso, slow breath, z's
+   • Continuous real-time 60fps pursuit when chasing the thrown ball
+     with multi-bounce playful fetch rallies!
    ========================================================= */
 (() => {
-  const { render } = window.SZ_CREATURES;
+  const { byId } = window.SZ_CREATURES;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let SZ = 116;
+  let SZ = 128;
 
   const el = document.createElement('div');
   el.id = 'roamPet'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = `<div class="rp-shadow"></div><div class="rp-lift"><div class="rp-grow"><div class="rp-tilt"><div class="rp-trick"><div class="rp-face"></div></div></div></div></div>`;
+  el.innerHTML = `<div class="rp-shadow"></div><div class="rp-lift"><div class="rp-grow"><div class="rp-tilt"><div class="rp-trick"><div class="rp-face"><canvas class="rp-canvas" width="240" height="240"></canvas></div></div></div></div></div>`;
   document.body.appendChild(el);
+
+  const SHADOW = el.querySelector('.rp-shadow');
   const GROW = el.querySelector('.rp-grow');
   const TILT = el.querySelector('.rp-tilt');
   const T = el.querySelector('.rp-trick');
   const F = el.querySelector('.rp-face');
+  const CV = el.querySelector('.rp-canvas');
+  const G = CV.getContext('2d');
 
-  let pet = null, px = 0, py = 0, busy = false, moveId = 0, moveRaf = 0;
+  let pet = null, px = 0, py = 0, busy = false, moveId = 0;
   let idleSince = performance.now(), state = 'idle', hinted = false, facing = -1;
-  let arenaEl = null, zoneMode = 'park';
+  let pointerX = innerWidth / 2, pointerY = innerHeight / 2;
+
+  /* ---------- REAL-TIME MESH ANIMATOR STATE ---------- */
+  const COLS = 10, ROWS = 8;
+  const imgCache = {};
+  let activeImg = null; // { img, bx, by, bw, bh, scale, ox, oy }
+  let gallopPhase = 0;
+  let runBlend = 0;     // 0 = idle, 1 = full gallop
+  let restBlend = 0;    // 0 = standing, 1 = laying down
+  let curSpeed = 0;     // normalized 0..1.5
+  let lastStepHalf = 0; // tracks footstrike triggers for synced footsteps + dust
+  let animRaf = 0, lastFrame = performance.now();
 
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const smoothstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
   const C = () => ({ x: px + SZ / 2, y: py + SZ / 2 });
+  const isLocked = () => document.body.classList.contains('locked');
   const sfxBus = () => typeof ensureSfx === 'function' ? ensureSfx() : null;
 
   function activeRect() {
-    if (arenaEl) {
-      const r = arenaEl.getBoundingClientRect();
-      if (r.width > 80 && r.height > 80) {
-        return { l: r.left + 14, t: r.top + 14, r: r.right - SZ - 14, b: r.bottom - SZ - 14 };
-      }
-    }
-    return { l: 12, t: 72, r: innerWidth - SZ - 12, b: innerHeight - SZ - 84 };
+    return { l: 12, t: 70, r: innerWidth - SZ - 12, b: innerHeight - SZ - 78 };
   }
   function bounds(x, y) {
     const rc = activeRect();
     return [clamp(x, rc.l, Math.max(rc.l, rc.r)), clamp(y, rc.t, Math.max(rc.t, rc.b))];
   }
-
   function place() { el.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0)`; }
   function face(dx) {
     if (Math.abs(dx) > 3) {
@@ -52,7 +65,7 @@
     }
   }
   function setTilt(rx = 0, ry = 0, rz = 0) {
-    TILT.style.transform = `perspective(260px) rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${rz.toFixed(1)}deg)`;
+    TILT.style.transform = `perspective(280px) rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${rz.toFixed(1)}deg)`;
   }
   function setState(next) {
     if (state === next) return;
@@ -65,17 +78,233 @@
     if (state === 'rest' || state === 'sleep') setState('idle');
   }
 
+  /* ---------- LOAD DOG IMAGE + COMPUTE TIGHT ANATOMICAL BOUNDS ---------- */
+  function loadDogImage(src) {
+    if (imgCache[src]) return Promise.resolve(imgCache[src]);
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        const w = im.naturalWidth || 384, h = im.naturalHeight || 384;
+        const off = document.createElement('canvas');
+        off.width = w; off.height = h;
+        const og = off.getContext('2d');
+        og.drawImage(im, 0, 0);
+        let minX = w, minY = h, maxX = 0, maxY = 0;
+        try {
+          const data = og.getImageData(0, 0, w, h).data;
+          for (let y = 0; y < h; y += 2) {
+            for (let x = 0; x < w; x += 2) {
+              if (data[(y * w + x) * 4 + 3] > 20) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+        } catch (e) {
+          minX = 10; minY = 10; maxX = w - 10; maxY = h - 10;
+        }
+        if (maxX <= minX || maxY <= minY) { minX = 10; minY = 10; maxX = w - 10; maxY = h - 10; }
+        const bw = maxX - minX, bh = maxY - minY;
+        // Fit comfortably inside 240x240 canvas with generous padding for limb swings & tail wag
+        const fit = Math.min(164 / bw, 152 / bh);
+        const info = { img: im, bx: minX, by: minY, bw, bh, fit, ox: (240 - bw * fit) / 2, oy: 204 - bh * fit };
+        imgCache[src] = info;
+        res(info);
+      };
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+  }
+
+  /* ---------- TEXTURED TRIANGLE DRAW (with 0.65px bleed to eliminate seams) ---------- */
+  function drawTri(im, x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2) {
+    const cx = (x0 + x1 + x2) / 3, cy = (y0 + y1 + y2) / 3;
+    const pad = (x, y) => {
+      const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1;
+      return [x + (dx / l) * .75, y + (dy / l) * .75];
+    };
+    const [px0, py0] = pad(x0, y0), [px1, py1] = pad(x1, y1), [px2, py2] = pad(x2, y2);
+
+    G.save();
+    G.beginPath();
+    G.moveTo(px0, py0); G.lineTo(px1, py1); G.lineTo(px2, py2);
+    G.closePath();
+    G.clip();
+
+    const denom = u0 * (v1 - v2) + u1 * (v2 - v0) + u2 * (v0 - v1);
+    if (Math.abs(denom) > 1e-4) {
+      const a = (x0 * (v1 - v2) + x1 * (v2 - v0) + x2 * (v0 - v1)) / denom;
+      const b = (y0 * (v1 - v2) + y1 * (v2 - v0) + y2 * (v0 - v1)) / denom;
+      const c = (x0 * (u2 - u1) + x1 * (u0 - u2) + x2 * (u1 - u0)) / denom;
+      const d = (y0 * (u2 - u1) + y1 * (u0 - u2) + y2 * (u1 - u0)) / denom;
+      const e = (x0 * (u1 * v2 - u2 * v1) + x1 * (u2 * v0 - u0 * v2) + x2 * (u0 * v1 - u1 * v0)) / denom;
+      const f = (y0 * (u1 * v2 - u2 * v1) + y1 * (u2 * v0 - u0 * v2) + y2 * (u0 * v1 - u1 * v0)) / denom;
+      G.transform(a, b, c, d, e, f);
+      G.drawImage(im, 0, 0);
+    }
+    G.restore();
+  }
+
+  /* ---------- BIOMECHANICAL DOG RENDER LOOP (60fps) ---------- */
+  function renderFrame(now) {
+    const dt = Math.min(.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    if (pet && activeImg && !el.hidden && !isLocked()) {
+      const targetRun = state === 'moving' ? clamp(curSpeed, .55, 1.35) : 0;
+      const targetRest = (state === 'rest' || state === 'sleep') ? 1 : 0;
+      runBlend += (targetRun - runBlend) * Math.min(1, dt * 10);
+      restBlend += (targetRest - restBlend) * Math.min(1, dt * 3.5);
+
+      if (runBlend > .02) {
+        gallopPhase += dt * (9.5 + runBlend * 6.5);
+        // Synced paw-step sound & dust puff right on each half-stride landing!
+        const half = Math.floor(gallopPhase / Math.PI);
+        if (half !== lastStepHalf && state === 'moving') {
+          lastStepHalf = half;
+          const bus = sfxBus();
+          if (bus) playFootstep(bus, half);
+          if (!reduced) {
+            const c = C();
+            spawnDust(c.x - facing * (SZ * .18), py + SZ * .84, facing);
+          }
+        }
+      }
+
+      const tSec = now / 1000;
+      const d = activeImg;
+      const isSitting = pet.id === 'dalmatian';
+
+      // Subtle look-at tilt toward ball or cursor when idle
+      let lookY = 0;
+      if (state === 'idle' && !reduced) {
+        const c = C();
+        const ballPos = window.SZ_BALL?.getPos?.();
+        const lx = ballPos ? ballPos.x : pointerX;
+        const ly = ballPos ? ballPos.y : pointerY;
+        if (ballPos && Math.abs(lx - c.x) > 16) face(lx - c.x);
+        lookY = clamp((ly - c.y) / 260, -1, 1) * 5;
+      }
+
+      // Compute vertex grid
+      const pts = [];
+      const uvs = [];
+      const rb = reduced ? 0 : runBlend;
+      const rst = reduced ? 0 : restBlend;
+
+      // Whole-body gallop airborne arc
+      const liftY = rb * (Math.max(0, Math.sin(gallopPhase)) * 14 + 4);
+      if (SHADOW) {
+        const shScale = (1 - rb * .18 * Math.max(0, Math.sin(gallopPhase))) * (1 + rst * .16);
+        const scBase = parseFloat(el.style.getPropertyValue('--pet-scale') || '1');
+        SHADOW.style.transform = `translateX(-50%) scale(${(scBase * shScale).toFixed(3)})`;
+        SHADOW.style.opacity = (0.85 - rb * 0.28 * Math.max(0, Math.sin(gallopPhase)) + rst * 0.15).toFixed(2);
+      }
+
+      for (let j = 0; j <= ROWS; j++) {
+        const vn = j / ROWS;
+        const vSrc = d.by + vn * d.bh;
+        for (let i = 0; i <= COLS; i++) {
+          const un = i / COLS;
+          const uSrc = d.bx + un * d.bw;
+          let x = d.ox + un * d.bw * d.fit;
+          let y = d.oy + vn * d.bh * d.fit;
+
+          // 1. Breathing (idle & sleeping)
+          const breathRate = rst > .5 ? 1.8 : 3.0;
+          const breathW = smoothstep(0.95, 0.25, vn) * smoothstep(0.08, 0.35, un) * smoothstep(0.92, 0.65, un);
+          y -= Math.sin(tSec * breathRate) * (2.6 + rst * 1.4) * breathW;
+
+          // 2. Continuous happy tail wag (rear-upper area)
+          const tailW = smoothstep(0.70, 0.98, un) * smoothstep(0.75, 0.20, vn);
+          const wagFreq = rb > .2 ? 18 : (rst > .5 ? 2.2 : 9.5);
+          const wagAmp = rb > .2 ? 12 : (rst > .5 ? 1.8 : 8.5);
+          y += tailW * Math.sin(tSec * wagFreq) * wagAmp;
+          x += tailW * Math.cos(tSec * wagFreq) * (wagAmp * .35);
+
+          // 3. Head curiosity bob / ear bounce
+          const headW = smoothstep(0.42, 0.10, un) * smoothstep(0.62, 0.12, vn);
+          y += headW * (lookY * (1 - rb) * (1 - rst));
+
+          // 4. Rotary Gallop biomechanics (running!)
+          if (rb > .01) {
+            y -= liftY;
+            if (isSitting) {
+              // Bouncy playful hop for sitting Dalmatian
+              const stretch = Math.sin(gallopPhase);
+              y += (vn - .5) * -stretch * 12 * rb;
+              x += (un - .5) * stretch * 8 * rb;
+            } else {
+              // Spine arch (gathered) vs stretch (extended)
+              const arch = Math.sin(gallopPhase);
+              const spineW = 4 * un * (1 - un);
+              y -= spineW * arch * 12 * rb;
+              x += (0.5 - un) * arch * 14 * rb;
+
+              // Front legs reach forward & sweep back (smooth cosine-blended bottom-left)
+              const fLegW = smoothstep(0.50, 0.90, vn) * smoothstep(0.58, 0.28, un);
+              x += fLegW * (-Math.cos(gallopPhase) * 26) * rb;
+              y -= fLegW * (Math.max(0, Math.sin(gallopPhase)) * 16) * rb;
+
+              // Back legs push off strongly in opposite phase (bottom-right)
+              const bLegW = smoothstep(0.50, 0.90, vn) * smoothstep(0.46, 0.72, un);
+              const bp = gallopPhase - 2.35;
+              x += bLegW * (-Math.cos(bp) * 28) * rb;
+              y -= bLegW * (Math.max(0, Math.sin(bp)) * 17) * rb;
+
+              // Ears & muzzle bounce slightly lagged behind gallop
+              y += headW * Math.sin(gallopPhase - .85) * 7 * rb;
+              x -= headW * 5 * rb; // eager forward lean!
+            }
+          }
+
+          // 5. Resting / Laying Down (tuck legs smoothly under belly, lower torso & head)
+          if (rst > .01) {
+            const legTuck = smoothstep(0.56, 0.96, vn);
+            y += 18 * rst; // settle onto floor shadow
+            y -= legTuck * 24 * rst; // fold legs neatly underneath
+            x += legTuck * (0.5 - un) * 16 * rst;
+            y += headW * 11 * rst; // rest chin down gently
+          }
+
+          pts.push([x, y]);
+          uvs.push([uSrc, vSrc]);
+        }
+      }
+
+      G.clearRect(0, 0, 240, 240);
+      const stride = COLS + 1;
+      for (let j = 0; j < ROWS; j++) {
+        for (let i = 0; i < COLS; i++) {
+          const i00 = j * stride + i;
+          const i10 = i00 + 1;
+          const i01 = i00 + stride;
+          const i11 = i01 + 1;
+          const p00 = pts[i00], p10 = pts[i10], p01 = pts[i01], p11 = pts[i11];
+          const t00 = uvs[i00], t10 = uvs[i10], t01 = uvs[i01], t11 = uvs[i11];
+          drawTri(d.img, p00[0], p00[1], p10[0], p10[1], p11[0], p11[1], t00[0], t00[1], t10[0], t10[1], t11[0], t11[1]);
+          drawTri(d.img, p00[0], p00[1], p11[0], p11[1], p01[0], p01[1], t00[0], t00[1], t11[0], t11[1], t01[0], t01[1]);
+        }
+      }
+    }
+
+    animRaf = requestAnimationFrame(renderFrame);
+  }
+  animRaf = requestAnimationFrame(renderFrame);
+
+  /* ---------- GROWTH & SCALE ---------- */
   function applyGrowth(animateBump = false) {
     if (!pet || !window.SZ_PETS) return;
     const st = window.SZ_PETS.getStage(pet.id);
     const evolved = st.evolved;
-    SZ = evolved ? 168 : 116;
+    SZ = evolved ? 168 : 128;
     el.style.width = SZ + 'px';
     el.style.height = SZ + 'px';
     el.dataset.evolved = evolved ? 'true' : 'false';
     el.dataset.stage = String(st.stage);
-    // Base creatures scale smoothly 0.90 -> 1.40; evolved creatures use larger 168px frame at 1.04
-    const sc = evolved ? 1.04 : st.scale;
+    const sc = evolved ? 1.05 : st.scale;
     el.style.setProperty('--pet-scale', sc.toFixed(3));
     GROW.style.transform = `scale(${sc.toFixed(3)})`;
     el.title = window.SZ_PETS.displayName(pet) + ' · Click to pet · Space for trick';
@@ -84,128 +313,47 @@
     }
   }
 
-  /* ---------- REALISTIC HABITAT & ZONE MOVEMENT SOUNDS ---------- */
-  let moveSfx = null;
-
-  function playSplashBurst(out) {
+  /* ---------- REALISTIC FOOTSTEP & PLAYFUL BARK SFX ---------- */
+  function playFootstep(out, step) {
     const t = ctx.currentTime;
-    const s = ctx.createBufferSource(); s.buffer = noiseBuffer(.28);
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1400 + Math.random() * 500, t);
-    bp.frequency.exponentialRampToValueAtTime(520, t + .22);
-    bp.Q.value = 1.2;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(.0001, t);
-    g.gain.linearRampToValueAtTime(.22, t + .02);
-    g.gain.exponentialRampToValueAtTime(.0001, t + .24);
-    s.connect(bp).connect(g).connect(out); s.start(t); s.stop(t + .26);
-    // bubbly gloop
-    const o = ctx.createOscillator(), og = ctx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(340 + Math.random() * 140, t);
-    o.frequency.exponentialRampToValueAtTime(760 + Math.random() * 240, t + .09);
-    og.gain.setValueAtTime(.0001, t); og.gain.linearRampToValueAtTime(.06, t + .015); og.gain.exponentialRampToValueAtTime(.0001, t + .1);
-    o.connect(og).connect(out); o.start(t); o.stop(t + .12);
-  }
-
-  function playWingFlap(out) {
-    const t = ctx.currentTime;
-    const s = ctx.createBufferSource(); s.buffer = noiseBuffer(.24);
-    const lp = ctx.createBiquadFilter(); lp.type = 'bandpass';
-    lp.frequency.setValueAtTime(240, t);
-    lp.frequency.exponentialRampToValueAtTime(680, t + .09);
-    lp.frequency.exponentialRampToValueAtTime(190, t + .22);
-    lp.Q.value = .9;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(.0001, t);
-    g.gain.linearRampToValueAtTime(.24, t + .07);
-    g.gain.exponentialRampToValueAtTime(.0001, t + .23);
-    s.connect(lp).connect(g).connect(out); s.start(t); s.stop(t + .24);
-  }
-
-  function playFootstep(out, sandy, step) {
-    const t = ctx.currentTime;
-    if (pet?.id === 'slime' && !sandy) {
-      // Soft jelly bounce squish
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(210 + (step % 2) * 35, t);
-      o.frequency.exponentialRampToValueAtTime(390 + (step % 2) * 45, t + .08);
-      o.frequency.exponentialRampToValueAtTime(240, t + .16);
-      g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.09, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + .17);
-      o.connect(g).connect(out); o.start(t); o.stop(t + .18);
-      return;
-    }
-    // Soft paw thud
     const o = ctx.createOscillator(), og = ctx.createGain();
     o.type = 'triangle';
-    o.frequency.setValueAtTime(135 + (step % 2) * 18, t);
-    o.frequency.exponentialRampToValueAtTime(52, t + .065);
-    og.gain.setValueAtTime(.0001, t); og.gain.linearRampToValueAtTime(sandy ? .08 : .13, t + .006); og.gain.exponentialRampToValueAtTime(.0001, t + .075);
-    o.connect(og).connect(out); o.start(t); o.stop(t + .085);
-    // Crisp tap or sandy rustle
-    const s = ctx.createBufferSource(); s.buffer = noiseBuffer(sandy ? .14 : .05);
+    o.frequency.setValueAtTime(132 + (step % 2) * 20, t);
+    o.frequency.exponentialRampToValueAtTime(50, t + .06);
+    og.gain.setValueAtTime(.0001, t);
+    og.gain.linearRampToValueAtTime(.11, t + .005);
+    og.gain.exponentialRampToValueAtTime(.0001, t + .07);
+    o.connect(og).connect(out); o.start(t); o.stop(t + .08);
+
+    const s = ctx.createBufferSource(); s.buffer = noiseBuffer(.05);
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
-    bp.frequency.value = sandy ? 2400 : 1450; bp.Q.value = sandy ? .7 : 1.5;
+    bp.frequency.value = 1500; bp.Q.value = 1.4;
     const ng = ctx.createGain();
     ng.gain.setValueAtTime(.0001, t);
-    ng.gain.linearRampToValueAtTime(sandy ? .12 : .07, t + .008);
-    ng.gain.exponentialRampToValueAtTime(.0001, t + (sandy ? .12 : .045));
-    s.connect(bp).connect(ng).connect(out); s.start(t); s.stop(t + (sandy ? .13 : .05));
+    ng.gain.linearRampToValueAtTime(.06, t + .006);
+    ng.gain.exponentialRampToValueAtTime(.0001, t + .045);
+    s.connect(bp).connect(ng).connect(out); s.start(t); s.stop(t + .05);
   }
 
-  function startMoveSound(hab) {
-    stopMoveSound();
+  function playBark() {
     const bus = sfxBus();
     if (!bus) return;
-    const now = ctx.currentTime;
-    const out = ctx.createGain();
-    out.gain.setValueAtTime(1, now);
-    out.connect(bus);
-
-    const mode = arenaEl && zoneMode === 'aquarium' ? 'sea' : (arenaEl && zoneMode === 'sandbox' ? 'sand' : hab);
-
-    if (mode === 'sea') {
-      // Flowing river murmur + rhythmic splashes
-      const src = ctx.createBufferSource(); src.buffer = noiseBuffer(2); src.loop = true;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 720; bp.Q.value = 1.3;
-      const lfo = ctx.createOscillator(); lfo.frequency.value = 2.6;
-      const lg = ctx.createGain(); lg.gain.value = 240; lfo.connect(lg).connect(bp.frequency);
-      const sg = ctx.createGain(); sg.gain.setValueAtTime(.0001, now); sg.gain.linearRampToValueAtTime(.14, now + .18);
-      src.connect(bp).connect(sg).connect(out);
-      src.start(now); lfo.start(now);
-      playSplashBurst(out);
-      const iv = setInterval(() => { if (sfxBus()) playSplashBurst(out); }, 290);
-      moveSfx = { out, stop() { clearInterval(iv); try { src.stop(ctx.currentTime + .24); lfo.stop(ctx.currentTime + .24); } catch (e) {} } };
-    } else if (mode === 'sky') {
-      // Rhythmic wing flaps + soft air glide
-      playWingFlap(out);
-      const iv = setInterval(() => { if (sfxBus()) playWingFlap(out); }, 255);
-      moveSfx = { out, stop() { clearInterval(iv); } };
-    } else {
-      // Crisp paw footsteps (or sandy rustle footsteps in Sandbox!)
-      const sandy = mode === 'sand';
-      let step = 0;
-      playFootstep(out, sandy, step++);
-      const iv = setInterval(() => { if (sfxBus()) playFootstep(out, sandy, step++); }, pet?.id === 'slime' && !sandy ? 240 : 145);
-      moveSfx = { out, stop() { clearInterval(iv); } };
-    }
-  }
-  function stopMoveSound() {
-    if (!moveSfx) return;
-    const s = moveSfx; moveSfx = null;
-    try {
-      const t = ctx.currentTime;
-      s.out.gain.cancelScheduledValues(t);
-      s.out.gain.setValueAtTime(Math.max(0.0001, s.out.gain.value), t);
-      s.out.gain.linearRampToValueAtTime(0.0001, t + .24);
-      s.stop();
-      setTimeout(() => { try { s.out.disconnect(); } catch (e) {} }, 320);
-    } catch (e) {}
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sawtooth';
+    const base = pet?.id === 'pug' || pet?.id === 'corgi' || pet?.id === 'frenchie' ? 420 : 280;
+    o.frequency.setValueAtTime(base, t);
+    o.frequency.exponentialRampToValueAtTime(base * 1.45, t + .04);
+    o.frequency.exponentialRampToValueAtTime(base * .75, t + .13);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100;
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.linearRampToValueAtTime(.08, t + .018);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .14);
+    o.connect(lp).connect(g).connect(bus); o.start(t); o.stop(t + .15);
   }
 
-  /* ---------- MINIMAL TEMPORARY ENVIRONMENT TRAILS ---------- */
-  function spawnTrail(svgMarkup, x, y, w, h, { dx = 0, dy = 0, rot = 0, dur = 1050, cls = '' } = {}) {
+  /* ---------- MINIMAL TRAILS & FX ---------- */
+  function spawnTrail(svgMarkup, x, y, w, h, { dx = 0, dy = 0, rot = 0, dur = 800, cls = '' } = {}) {
     const d = document.createElement('div');
     d.className = 'rp-trail ' + cls;
     d.style.left = x + 'px'; d.style.top = y + 'px';
@@ -213,67 +361,22 @@
     d.innerHTML = svgMarkup;
     document.body.appendChild(d);
     d.animate([
-      { transform: `translate(-50%,-50%) rotate(${rot}deg) scale(.75)`, opacity: 0 },
-      { transform: `translate(-50%,-50%) rotate(${rot}deg) scale(1)`, opacity: .82, offset: .18 },
-      { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) rotate(${rot}deg) scale(1.06)`, opacity: 0 }
+      { transform: `translate(-50%,-50%) rotate(${rot}deg) scale(.7)`, opacity: 0 },
+      { transform: `translate(-50%,-50%) rotate(${rot}deg) scale(1)`, opacity: .72, offset: .2 },
+      { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) rotate(${rot}deg) scale(1.08)`, opacity: 0 }
     ], { duration: dur, easing: 'ease-out' }).onfinish = () => d.remove();
-  }
-
-  function spawnRiver(x, y, angDeg) {
-    spawnTrail(
-      `<svg viewBox="0 0 92 30" width="92" height="30">
-         <path d="M2 12 Q24 3 46 12 T90 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-         <path d="M12 22 Q32 15 52 22 T84 22" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>
-       </svg>`,
-      x, y, 92, 30, { rot: angDeg, dur: 1200, cls: 'river' }
-    );
-    if (Math.random() < .45) {
-      spawnTrail(
-        `<svg viewBox="0 0 48 20" width="48" height="20"><ellipse cx="24" cy="10" rx="20" ry="6.5" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".6"/></svg>`,
-        x + rand(-18, 18), y + rand(6, 18), 48, 20, { dur: 980, cls: 'river' }
-      );
-    }
-  }
-
-  function spawnCloud(x, y, angDeg) {
-    if (Math.random() < .64) {
-      spawnTrail(
-        `<svg viewBox="0 0 74 34" width="74" height="34">
-           <path d="M15 27 H59 C65 27 69 22 68 17 C66 12 60 11 56 12 C53 6 44 4 38 7 C33 5 24 7 22 14 C16 14 11 17 11 22 C11 25 13 27 15 27Z"
-                 fill="var(--bg)" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
-         </svg>`,
-        x + rand(-14, 14), y + rand(-8, 18), 74, 34, { dx: rand(-22, 22), dy: rand(-10, 8), dur: 1350, cls: 'cloud' }
-      );
-    } else {
-      spawnTrail(
-        `<svg viewBox="0 0 68 16" width="68" height="16">
-           <path d="M2 8 Q34 2 66 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".65"/>
-         </svg>`,
-        x, y, 68, 16, { rot: angDeg, dur: 900, cls: 'cloud' }
-      );
-    }
   }
 
   function spawnDust(x, y, dir) {
     spawnTrail(
-      `<svg viewBox="0 0 46 20" width="46" height="20">
-         <path d="M4 14 H24 M16 7 H38" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity=".6"/>
+      `<svg viewBox="0 0 42 18" width="42" height="18">
+         <path d="M4 13 H22 M14 7 H34" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>
        </svg>`,
-      x, y, 46, 20, { dx: -dir * 20, dy: -5, dur: 700, cls: 'dust' }
+      x, y, 42, 18, { dx: -dir * 22, dy: -5, dur: 620, cls: 'dust' }
     );
   }
 
-  function spawnSandPrint(x, y) {
-    spawnTrail(
-      `<svg viewBox="0 0 28 16" width="28" height="16">
-         <circle cx="9" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".65"/>
-         <circle cx="18" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".55"/>
-       </svg>`,
-      x, y, 28, 16, { dur: 1100, cls: 'dust' }
-    );
-  }
-
-  function fx(ch, x, y, { dx = 0, dy = -60, rot = 0, dur = 950, size = 18, scale = 1 } = {}) {
+  function fx(ch, x, y, { dx = 0, dy = -60, rot = 0, dur = 950, size = 16, scale = 1 } = {}) {
     const s = document.createElement('span');
     s.className = 'rp-fx'; s.textContent = ch; s.style.left = x + 'px'; s.style.top = y + 'px'; s.style.fontSize = size + 'px';
     document.body.appendChild(s);
@@ -291,86 +394,52 @@
   }
   const tAnim = (kf, o) => T.animate(kf, o).finished;
 
-  /* ---------- HABITAT-AWARE MOVEMENT ---------- */
+  /* ---------- SMOOTH MOVEMENT (click / scroll / tricks) ---------- */
+  let moveRaf = 0, chaseCancel = null;
   function stopMove() {
     ++moveId;
     if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
-    stopMoveSound();
+    curSpeed = 0;
+    if (chaseCancel) { const fn = chaseCancel; chaseCancel = null; fn(); }
   }
 
-  function travel(tx, ty, { raw = false, speed = 1 } = {}) {
+  function travel(tx, ty, { speed = 1 } = {}) {
     if (!pet) return Promise.resolve(false);
     stopMove();
     const my = moveId;
-    if (!raw) [tx, ty] = bounds(tx, ty);
+    [tx, ty] = bounds(tx, ty);
     const sx = px, sy = py, dx = tx - sx, dy = ty - sy, dist = Math.hypot(dx, dy);
     if (dist < 4) { wake(); return Promise.resolve(true); }
 
     face(dx);
     wake();
     setState('moving');
-    const hab = arenaEl && zoneMode === 'aquarium' ? 'sea' : (arenaEl && zoneMode === 'sandbox' ? 'land' : pet.h);
-    const inSand = arenaEl && zoneMode === 'sandbox';
+    curSpeed = speed;
 
     if (reduced) {
-      px = tx; py = ty; place(); setState('idle');
+      px = tx; py = ty; place(); curSpeed = 0; setState('idle');
       return Promise.resolve(true);
     }
 
-    const baseSpeed = hab === 'sky' ? .44 : hab === 'sea' ? .36 : .48;
-    const dur = clamp(dist / (baseSpeed * speed), 380, 1800);
+    const dur = clamp(dist / (.46 * speed), 320, 1750);
     const t0 = performance.now();
-    let lastTrail = 0;
-    const angDeg = Math.atan2(dy, dx) * 180 / Math.PI;
-    startMoveSound(pet.h);
 
     return new Promise(res => {
       function step(now) {
         if (my !== moveId) { res(false); return; }
         const u = clamp((now - t0) / dur, 0, 1);
         const ease = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-
-        let x = sx + dx * ease;
-        let y = sy + dy * ease;
-
-        if (hab === 'sea') {
-          const wave = Math.sin(u * Math.PI * 3.5) * Math.min(18, dist * .08) * Math.sin(u * Math.PI);
-          const nx = -dy / (dist || 1), ny = dx / (dist || 1);
-          x += nx * wave; y += ny * wave;
-          setTilt(Math.sin(u * Math.PI * 3.5) * 8, facing * 14, Math.cos(u * Math.PI * 3.5) * 6);
-          if (now - lastTrail > 85 && u < .95) {
-            lastTrail = now;
-            spawnRiver(x + SZ / 2 - (dx / dist) * 24, y + SZ * .68, angDeg);
-          }
-        } else if (hab === 'sky') {
-          const liftArc = Math.sin(u * Math.PI) * Math.min(72, 24 + dist * .14);
-          y -= liftArc;
-          setTilt(-10 + Math.cos(u * Math.PI) * 12, facing * 18, clamp(dy / (dist || 1) * 16 * facing, -16, 16));
-          if (now - lastTrail > 110 && u < .95) {
-            lastTrail = now;
-            spawnCloud(x + SZ / 2 - (dx / dist) * 26, y + SZ * .65, angDeg);
-          }
-        } else {
-          const strides = Math.max(2, Math.round(dist / (pet.id === 'slime' ? 95 : 70)));
-          const phase = Math.abs(Math.sin(u * Math.PI * strides));
-          const hopH = pet.id === 'slime' ? 38 : 18;
-          y -= phase * hopH;
-          setTilt(phase * 10, facing * 12, -facing * phase * 5);
-          if (now - lastTrail > 130 && u < .92) {
-            lastTrail = now;
-            if (inSand) spawnSandPrint(x + SZ / 2 - facing * 18, y + SZ * .84);
-            else spawnDust(x + SZ / 2 - facing * 24, y + SZ * .84, facing);
-          }
-        }
-
-        px = x; py = y; place();
+        px = sx + dx * ease;
+        py = sy + dy * ease;
+        setTilt(Math.sin(gallopPhase) * 6, facing * 10, -facing * Math.sin(gallopPhase) * 3);
+        place();
 
         if (u < 1) {
           moveRaf = requestAnimationFrame(step);
         } else {
           moveRaf = 0;
           px = tx; py = ty; place();
-          stopMoveSound();
+          curSpeed = 0;
           idleSince = performance.now();
           setState('idle');
           res(true);
@@ -380,42 +449,123 @@
     });
   }
 
-  const isLocked = () => document.body.classList.contains('locked');
+  /* ---------- CONTINUOUS REAL-TIME BALL PURSUIT (MULTI-BOUNCE RALLY!) ---------- */
+  function chaseBall(getTarget, onBoop) {
+    if (!pet || isLocked()) return Promise.resolve(false);
+    stopMove();
+    const my = moveId;
+    busy = true;
+    wake();
+    setState('moving');
 
-  /* ---------- SCROLL: natural movement on scroll ---------- */
-  let lastScrollMove = 0, lastScrollY = scrollY;
-  addEventListener('scroll', () => {
-    const dy = scrollY - lastScrollY;
-    lastScrollY = scrollY;
-    if (!pet || reduced || isLocked()) return;
-    if (arenaEl) {
-      if (!busy) {
-        py -= dy;
+    let vx = 0, vy = 0;
+    let boopsLeft = 2 + Math.floor(Math.random() * 2); // 2-3 playful bats before final catch!
+    let lastBoopAt = 0;
+    const startAt = performance.now();
+    let prev = startAt;
+
+    return new Promise(res => {
+      chaseCancel = () => { curSpeed = 0; busy = false; setState('idle'); res(false); };
+      function pursue(now) {
+        if (my !== moveId || !pet || isLocked()) {
+          chaseCancel = null; curSpeed = 0; busy = false; setState('idle'); res(false); return;
+        }
+        const dt = Math.min(.04, (now - prev) / 1000);
+        prev = now;
+
+        const target = getTarget();
+        // Chase smoothly for up to 16 seconds while the ball is active!
+        if (!target || !target.active || now - startAt > 16000) {
+          chaseCancel = null; curSpeed = 0; busy = false; idleSince = performance.now(); setState('idle'); res(false); return;
+        }
+
+        const c = C();
+        const tx = target.x, ty = target.y;
+        const dx = tx - c.x, dy = (ty - SZ * .15) - c.y;
+        const dist = Math.hypot(dx, dy);
+
+        // Steering acceleration with realistic inertia & snappy turns
+        const maxSpd = 460 + (pet.id === 'bordercollie' || pet.id === 'dalmatian' || pet.id === 'corgi' ? 95 : 0);
+        const desiredVx = (dx / (dist || 1)) * maxSpd;
+        const desiredVy = (dy / (dist || 1)) * maxSpd;
+        const steer = Math.min(1, dt * 6.5);
+        vx += (desiredVx - vx) * steer;
+        vy += (desiredVy - vy) * steer;
+
+        px += vx * dt;
+        py += vy * dt;
         [px, py] = bounds(px, py);
         place();
+
+        const spd = Math.hypot(vx, vy);
+        curSpeed = clamp(spd / 320, .45, 1.45);
+        face(vx);
+        setTilt(Math.sin(gallopPhase) * 7, facing * 13, clamp(vy / 500 * 14 * facing, -14, 14));
+
+        // Did the dog reach the ball?
+        const catchRadius = SZ * .46;
+        if (dist < catchRadius && now - lastBoopAt > 520) {
+          lastBoopAt = now;
+          if (boopsLeft > 0) {
+            // Playful nose-boop! Bat the ball across the screen & keep chasing!
+            boopsLeft--;
+            playBark();
+            onBoop && onBoop(facing);
+            fxAt(boopsLeft === 1 ? 'WOOF!' : 'BOOP!', 0, -SZ * .44, { dy: -36, size: 12, dur: 850 });
+            if (!reduced) {
+              T.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14,.88) translateY(-10px)', offset: .4 }, { transform: 'none' }], { duration: 260 });
+            }
+          } else {
+            // Final triumphant catch!
+            chaseCancel = null;
+            curSpeed = 0;
+            playBark();
+            setState('trick');
+            const finish = () => {
+              busy = false;
+              idleSince = performance.now();
+              setState('idle');
+              res(true);
+            };
+            if (!reduced) {
+              T.animate([
+                { transform: 'scale(1)' },
+                { transform: 'scale(1.18,.84) translateY(-22px)', offset: .45 },
+                { transform: 'none' }
+              ], { duration: 420 }).onfinish = finish;
+            } else finish();
+            return;
+          }
+        }
+
+        moveRaf = requestAnimationFrame(pursue);
       }
-      return;
-    }
-    if (busy) return;
+      moveRaf = requestAnimationFrame(pursue);
+    });
+  }
+
+  /* ---------- SCROLL & POINTER INTERACTION ---------- */
+  addEventListener('pointermove', e => { pointerX = e.clientX; pointerY = e.clientY; }, { passive: true });
+
+  let lastScrollMove = 0;
+  addEventListener('scroll', () => {
+    if (!pet || busy || reduced || isLocked()) return;
     const now = performance.now();
     if (now - lastScrollMove < 950) return;
     lastScrollMove = now;
     const x = clamp(px + rand(-280, 280), 24, innerWidth - SZ - 24);
     const y = clamp(rand(96, innerHeight - 170), 80, innerHeight - SZ - 96);
-    travel(x, y, { speed: .9 });
+    travel(x, y, { speed: .95 });
   }, { passive: true });
 
-  /* ---------- CLICK / TAP ANYWHERE TO MOVE ---------- */
   const UI = 'a,button,input,label,select,textarea,[data-lightbox],.pets,.topbar,.lightbox,#throwBall,.pz-tile,.pz-card';
   let lastMoveXp = 0;
   document.addEventListener('pointerdown', e => {
     if (!pet || busy || e.button > 0 || el.hidden || isLocked()) return;
     if (e.target.closest(UI)) return;
     if (e.target.closest('#roamPet')) { poke(); return; }
-    // On Playground tab, only move when clicking inside the playground arena
-    if (arenaEl && !e.target.closest('#pgArena')) return;
     ping(e.clientX, e.clientY);
-    travel(e.clientX - SZ / 2, e.clientY - SZ / 2, { speed: 1.1 });
+    travel(e.clientX - SZ / 2, e.clientY - SZ / 2, { speed: 1.15 });
     if (performance.now() - lastMoveXp > 1800 && window.SZ_PETS) {
       lastMoveXp = performance.now();
       window.SZ_PETS.addXp(3, 'walk');
@@ -423,10 +573,8 @@
   });
 
   function poke() {
-    stopMove(); wake();
+    stopMove(); wake(); playBark();
     tAnim([{ transform: 'scale(1)' }, { transform: 'scale(1.16,.86)', offset: .3 }, { transform: 'translateY(-20px) scale(.95,1.1)', offset: .6 }, { transform: 'none' }], { duration: 420 });
-    const bus = sfxBus();
-    if (bus) tone(bus, 620, ctx.currentTime, .18, { type: 'sine', vol: .05 });
     fxAt('♡', 0, -SZ * .42, { dy: -40, size: 16, dur: 850 });
     if (window.SZ_PETS) {
       window.SZ_PETS.addXp(5, 'pet');
@@ -437,7 +585,7 @@
   /* ---------- IDLE -> LAYING DOWN -> SLEEPING ---------- */
   let lastZ = 0;
   setInterval(() => {
-    if (!pet || busy || el.hidden || state === 'moving') return;
+    if (!pet || busy || el.hidden || state === 'moving' || isLocked()) return;
     const idleMs = performance.now() - idleSince;
     if (idleMs > 9500) {
       if (state !== 'sleep') setState('sleep');
@@ -445,7 +593,7 @@
         lastZ = performance.now();
         fxAt('z', 26, -24, { dx: 12, dy: -34, size: 14, dur: 2000 });
       }
-    } else if (idleMs > 3800 && state === 'idle') {
+    } else if (idleMs > 4000 && state === 'idle') {
       setState('rest');
     }
   }, 500);
@@ -455,7 +603,6 @@
     if (!pet || pet.id !== p.id) return;
     busy = true; stopMove(); wake(); setState('trick');
     const c = C();
-    // Rising luminous burst rings
     for (let i = 0; i < 3; i++) {
       setTimeout(() => {
         const ring = document.createElement('i');
@@ -471,124 +618,105 @@
     if (!reduced) {
       await tAnim([
         { transform: 'scale(1)', filter: 'brightness(1)' },
-        { transform: 'scale(.72) translateY(-18px)', filter: 'brightness(2.4)', offset: .45 },
-        { transform: 'scale(1.32) translateY(-28px)', filter: 'brightness(2.8)', offset: .75 },
+        { transform: 'scale(.75) translateY(-18px)', filter: 'brightness(2)', offset: .45 },
+        { transform: 'scale(1.28) translateY(-26px)', filter: 'brightness(2.2)', offset: .75 },
         { transform: 'scale(1)', filter: 'brightness(1)' }
-      ], { duration: 1050, easing: 'ease-in-out' });
+      ], { duration: 950, easing: 'ease-in-out' });
     }
-    // Swap to the larger 3D evolved render!
     const oldC = C();
     applyGrowth(false);
-    F.innerHTML = render(p.id, 158, true);
     [px, py] = bounds(oldC.x - SZ / 2, oldC.y - SZ / 2);
     place();
-    fxAt('✦ EVOLVED ✦', 0, -SZ * .52, { dy: -46, size: 14, dur: 1700 });
-    if (!reduced) {
-      await tAnim([
-        { transform: 'scale(.5)', opacity: .2 },
-        { transform: 'scale(1.12)', opacity: 1, offset: .65 },
-        { transform: 'scale(1)', opacity: 1 }
-      ], { duration: 520, easing: 'ease-out' });
-    }
+    fxAt('✦ CHAMPION ✦', 0, -SZ * .52, { dy: -46, size: 14, dur: 1700 });
     idleSince = performance.now(); setState('idle'); busy = false;
   }
 
   /* ---------- SPACE: 16 UNIQUE REAL-LIFE DOG TRICKS ---------- */
   const TRICKS = {
-    async golden() { // Joyful golden fetch flip
+    async golden() {
       fxAt('🎾', 0, -48, { dy: -45, size: 20, dur: 950 });
       await tAnim([{ transform: 'scale(1)' }, { transform: 'translateY(-54px) rotate(-360deg) scale(1.1)', offset: .55 }, { transform: 'none' }], { duration: 760 });
     },
-    async lab() { // Happy splashy belly flop
-      const c = C(); spawnRiver(c.x, c.y + 22, 0);
+    async lab() {
       await tAnim([{ transform: 'scale(1)' }, { transform: 'translateY(-36px) rotate(12deg)', offset: .4 }, { transform: 'scale(1.25,.75) translateY(8px)', offset: .8 }, { transform: 'none' }], { duration: 680 });
       fxAt('WOOF!', 0, -44, { size: 14, dur: 900 });
     },
-    async beagle() { // Nose-down scent trail dash
+    async beagle() {
       const rc = activeRect(), hx = px, hy = py;
       fxAt('sniff…', 0, -34, { size: 13, dur: 700 });
       await travel(clamp(hx + (hx < (rc.l + rc.r) / 2 ? 170 : -170), rc.l, rc.r), hy, { speed: 1.55 });
       fxAt('🦴', 0, -42, { size: 20, dur: 900 });
     },
-    async corgi() { // Turbo Corgi zoomies
+    async corgi() {
       const rc = activeRect(), hx = px, hy = py;
-      await travel(clamp(hx + 140, rc.l, rc.r), clamp(hy - 30, rc.t, rc.b), { speed: 1.8 });
-      await travel(clamp(hx - 140, rc.l, rc.r), clamp(hy + 25, rc.t, rc.b), { speed: 1.8 });
+      await travel(clamp(hx + 160, rc.l, rc.r), clamp(hy - 30, rc.t, rc.b), { speed: 1.8 });
+      await travel(clamp(hx - 160, rc.l, rc.r), clamp(hy + 25, rc.t, rc.b), { speed: 1.8 });
       await travel(hx, hy, { speed: 1.8 });
       await tAnim([{ transform: 'rotate(0)' }, { transform: 'rotate(720deg)' }], { duration: 520 });
     },
-    async pug() { // Adorable pug sneeze-hop
+    async pug() {
       await tAnim([{ transform: 'scale(1.08,.92)' }, { transform: 'scale(1.14,.88)', offset: .4 }, { transform: 'translateY(-32px) rotate(-14deg) scale(.92,1.14)', offset: .7 }, { transform: 'none' }], { duration: 620 });
       fxAt('ACHOO!', -facing * 26, -34, { size: 13, dur: 900 });
     },
-    async shiba() { // Dignified 360 spin + side-eye
+    async shiba() {
       await tAnim([{ transform: 'rotate(0)' }, { transform: 'translateY(-24px) rotate(360deg)', offset: .5 }, { transform: 'none' }], { duration: 680 });
       fxAt('much wow', 0, -44, { size: 13, dur: 1100 });
     },
-    async husky() { // Dramatic Husky howl
+    async husky() {
       await tAnim([{ transform: 'rotate(0)' }, { transform: `rotate(${-facing * 22}deg) translateY(-8px) scale(1.1)`, offset: .35 }, { transform: `rotate(${-facing * 22}deg) translateY(-8px) scale(1.1)`, offset: .75 }, { transform: 'none' }], { duration: 1100 });
       fxAt('AWOOOOO!', 0, -52, { dy: -40, size: 15, dur: 1300 });
     },
-    async dachshund() { // Tunnel dig & pop-up
+    async dachshund() {
       const rc = activeRect();
       await tAnim([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(28px) scale(.6)' }], { duration: 340, fill: 'forwards' });
       [px, py] = bounds(rand(rc.l, rc.r), rand(rc.t, rc.b)); place();
-      const c = C(); spawnSandPrint(c.x, c.y + 24);
       await tAnim([{ opacity: 0, transform: 'translateY(28px) scale(.6)' }, { opacity: 1, transform: 'translateY(-22px) scale(1.15)', offset: .6 }, { opacity: 1, transform: 'none' }], { duration: 480 });
     },
-    async poodle() { // Show-dog prance & twirl
+    async poodle() {
       for (let i = 0; i < 3; i++) {
         await tAnim([{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-26px) rotate(12deg)', offset: .5 }, { transform: 'none' }], { duration: 300 });
       }
       fxAt('✦', 0, -48, { size: 18, dur: 900 });
     },
-    async samoyed() { // Fluffy cloud bounce
-      const c = C(); spawnCloud(c.x, c.y + 18, 0);
+    async samoyed() {
       await tAnim([{ transform: 'scale(1.25,.78)' }, { transform: 'translateY(-58px) scale(1.12)', offset: .5 }, { transform: 'scale(1.2,.82)', offset: .88 }, { transform: 'none' }], { duration: 760 });
       fxAt('☁', 0, -46, { size: 20, dur: 1000 });
     },
-    async dalmatian() { // High-speed sprint across the screen
+    async dalmatian() {
       const rc = activeRect(), tx = px < (rc.l + rc.r) / 2 ? rc.r - 12 : rc.l + 12;
       await travel(tx, py, { speed: 1.95 });
       fxAt('FAST!', 0, -42, { size: 13, dur: 900 });
     },
-    async aussie() { // Agility weave hops
+    async aussie() {
       const rc = activeRect(), hx = px, hy = py;
-      await travel(clamp(hx + 100, rc.l, rc.r), clamp(hy - 45, rc.t, rc.b), { speed: 1.7 });
-      await travel(clamp(hx - 100, rc.l, rc.r), clamp(hy - 45, rc.t, rc.b), { speed: 1.7 });
+      await travel(clamp(hx + 110, rc.l, rc.r), clamp(hy - 45, rc.t, rc.b), { speed: 1.7 });
+      await travel(clamp(hx - 110, rc.l, rc.r), clamp(hy - 45, rc.t, rc.b), { speed: 1.7 });
       await travel(hx, hy, { speed: 1.7 });
     },
-    async frenchie() { // Bat-ear happy wiggle
+    async frenchie() {
       await tAnim([{ transform: 'rotate(-14deg) scale(1.06)' }, { transform: 'rotate(14deg) scale(1.06)' }], { duration: 130, iterations: 6, direction: 'alternate' });
       fxAt('♡', 0, -44, { size: 18, dur: 900 });
     },
-    async bernese() { // Gentle alpine stomp & shake
+    async bernese() {
       await tAnim([{ transform: 'translateY(0)' }, { transform: 'translateY(-28px) scale(1.1)', offset: .45 }, { transform: 'scale(1.2,.82) translateY(8px)', offset: .8 }, { transform: 'none' }], { duration: 680 });
       const c = C(); spawnDust(c.x - 16, c.y + 26, -1); spawnDust(c.x + 16, c.y + 26, 1);
     },
-    async bordercollie() { // Precision herding circle
+    async bordercollie() {
       const rc = activeRect(), hx = px, hy = py;
-      await travel(clamp(hx + 120, rc.l, rc.r), clamp(hy - 50, rc.t, rc.b), { speed: 1.85 });
-      await travel(clamp(hx + 120, rc.l, rc.r), clamp(hy + 50, rc.t, rc.b), { speed: 1.85 });
+      await travel(clamp(hx + 130, rc.l, rc.r), clamp(hy - 50, rc.t, rc.b), { speed: 1.85 });
+      await travel(clamp(hx + 130, rc.l, rc.r), clamp(hy + 50, rc.t, rc.b), { speed: 1.85 });
       await travel(hx, hy, { speed: 1.85 });
       fxAt('10/10', 0, -46, { size: 13, dur: 1000 });
     },
-    async chow() { // Fluffy lion-mane shake
+    async chow() {
       await tAnim([{ transform: 'rotate(-18deg) scale(1.14)' }, { transform: 'rotate(18deg) scale(1.14)' }], { duration: 110, iterations: 7, direction: 'alternate' });
       fxAt('ROAR (softly)', 0, -46, { size: 13, dur: 1100 });
     },
   };
 
-  function trickSfx() {
-    const bus = sfxBus();
-    if (!bus) return;
-    const t = ctx.currentTime, base = 60 + ([...pet.id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 9);
-    [0, 4, 7, 12].forEach((n, i) => tone(bus, mtof(base + n), t + i * .07, .35, { type: 'triangle', vol: .05 }));
-  }
-
   async function runTrick() {
     if (!pet || busy || el.hidden || isLocked()) return;
-    busy = true; stopMove(); wake(); setState('trick'); trickSfx();
+    busy = true; stopMove(); wake(); setState('trick'); playBark();
     try { await (TRICKS[pet.id] || TRICKS.golden)(); } catch (e) {}
     T.getAnimations().forEach(a => a.cancel());
     [px, py] = bounds(px, py); place();
@@ -610,148 +738,26 @@
 
   addEventListener('resize', () => { [px, py] = bounds(px, py); place(); });
 
-  /* ---------- PLAYGROUND HELPER ACTIONS ---------- */
-  async function doJumpPad(padX, padY) {
-    if (!pet || busy) return false;
-    busy = true;
-    await travel(padX - SZ / 2, padY - SZ / 2, { speed: 1.35 });
-    setState('trick');
-    const bus = sfxBus();
-    if (bus) { tone(bus, 340, ctx.currentTime, .18, { vol: .07 }); tone(bus, 680, ctx.currentTime + .08, .25, { vol: .06 }); }
-    if (!reduced) {
-      await tAnim([
-        { transform: 'scale(1.3,.7) translateY(10px)' },
-        { transform: 'translateY(-135px) rotate(360deg) scale(1.08)', offset: .5 },
-        { transform: 'scale(1.2,.82) translateY(6px)', offset: .9 },
-        { transform: 'none' }
-      ], { duration: 920, easing: 'cubic-bezier(.25,.9,.35,1)' });
-    }
-    fxAt('✦ +15 XP', 0, -SZ * .48, { dy: -42, size: 13, dur: 1100 });
-    idleSince = performance.now(); setState('idle'); busy = false;
-    return true;
-  }
-
-  async function doEat(foodX, foodY, xpLabel) {
-    if (!pet || busy) return false;
-    busy = true;
-    await travel(foodX - SZ / 2, foodY - SZ / 2, { speed: 1.35 });
-    setState('trick');
-    const bus = sfxBus();
-    if (bus) {
-      tone(bus, 520, ctx.currentTime, .08, { type: 'triangle', vol: .06 });
-      tone(bus, 660, ctx.currentTime + .12, .1, { type: 'triangle', vol: .06 });
-    }
-    if (!reduced) {
-      await tAnim([
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.18,.86) translateY(4px)' },
-        { transform: 'scale(.95,1.12) translateY(-8px)' },
-        { transform: 'scale(1.14,.88) translateY(4px)' },
-        { transform: 'none' }
-      ], { duration: 520 });
-    }
-    fxAt(xpLabel, 0, -SZ * .48, { dy: -44, size: 13, dur: 1100 });
-    idleSince = performance.now(); setState('idle'); busy = false;
-    return true;
-  }
-
-  async function doDig(x, y, xpLabel) {
-    if (!pet || busy) return false;
-    busy = true;
-    await travel(x - SZ / 2, y - SZ / 2, { speed: 1.3 });
-    setState('trick');
-    const bus = sfxBus();
-    for (let i = 0; i < 3; i++) {
-      if (bus) playFootstep(bus, true, i);
-      spawnSandPrint(x + rand(-22, 22), y + 20);
-      await tAnim([{ transform: 'rotate(0)' }, { transform: 'rotate(-16deg) translateY(6px)' }, { transform: 'rotate(12deg) translateY(-4px)' }, { transform: 'none' }], { duration: 220 });
-    }
-    fxAt(xpLabel, 0, -SZ * .48, { dy: -46, size: 13, dur: 1200 });
-    idleSince = performance.now(); setState('idle'); busy = false;
-    return true;
-  }
-
-  function setZone(z) { zoneMode = z || 'park'; }
-
-  async function runSequence(fn) {
-    if (!pet || busy) return false;
-    busy = true;
-    try { await fn({ travel, fxAt, spawnRiver, spawnCloud, spawnDust, sleep, getPet: () => pet, getCenter: C, getSize: () => SZ }); }
-    finally { idleSince = performance.now(); setState('idle'); busy = false; }
-    return true;
-  }
-
-  function setArena(node) {
-    arenaEl = node || null;
-    if (!pet) return;
-    if (arenaEl) {
-      const r = arenaEl.getBoundingClientRect();
-      if (r.width > 80 && r.height > 80) {
-        [px, py] = bounds(r.left + r.width / 2 - SZ / 2, r.top + r.height / 2 - SZ / 2);
-        place();
-      }
-    } else {
-      [px, py] = bounds(px, py);
-      place();
-    }
-  }
-
-  /* ---------- EQUIP & EVENT HOOKS ---------- */
-  function setPet(p) {
+  /* ---------- EQUIP HOOK ---------- */
+  async function setPet(p) {
     stopMove();
-    if (!p) { pet = null; el.hidden = true; return; }
+    if (!p) { pet = null; activeImg = null; el.hidden = true; return; }
     const first = !pet;
     pet = p;
     el.dataset.habitat = p.h;
     el.dataset.id = p.id;
     applyGrowth(false);
-    const evolved = window.SZ_PETS && window.SZ_PETS.getStage(p.id).evolved;
-    F.innerHTML = render(p.id, evolved ? 158 : 108, evolved);
     el.hidden = false;
-    if (arenaEl) {
-      setArena(arenaEl);
-    } else if (first) {
-      px = innerWidth - SZ - 44; py = innerHeight - SZ - 96; [px, py] = bounds(px, py); place();
-    } else {
-      [px, py] = bounds(px, py); place();
-    }
+    if (first) { px = innerWidth - SZ - 44; py = innerHeight - SZ - 96; [px, py] = bounds(px, py); place(); }
+    else { [px, py] = bounds(px, py); place(); }
+    activeImg = await loadDogImage(p.img);
     wake(); setState('idle');
     T.animate([{ transform: 'scale(.35) translateY(16px)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'ease-out' });
   }
 
   addEventListener('szpet', e => setPet(e.detail));
-  addEventListener('szgrowth', e => {
-    if (!e.detail.justEvolved) applyGrowth(true);
-  });
+  addEventListener('szgrowth', e => { if (!e.detail.justEvolved) applyGrowth(true); });
   addEventListener('szevolve', e => playEvolution(e.detail.pet));
-  async function chaseBall(getTarget) {
-    if (!pet || busy || isLocked()) return false;
-    busy = true;
-    let caught = false;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const t = getTarget();
-      if (!t || !t.active) break;
-      await travel(t.x - SZ / 2, t.y - SZ * .65, { speed: 1.65 });
-      const now = getTarget();
-      if (!now || !now.active) break;
-      const c = C();
-      if (Math.hypot(now.x - c.x, now.y - c.y) < SZ * .95) {
-        caught = true;
-        setState('trick');
-        if (!reduced) {
-          await tAnim([
-            { transform: 'scale(1)' },
-            { transform: 'scale(1.16,.86) translateY(-14px)', offset: .45 },
-            { transform: 'none' }
-          ], { duration: 360 });
-        }
-        break;
-      }
-    }
-    idleSince = performance.now(); setState('idle'); busy = false;
-    return caught;
-  }
-
   addEventListener('sztab', () => {
     if (!pet || busy || reduced || isLocked()) return;
     const x = clamp(px + rand(-180, 180), 28, innerWidth - SZ - 28);
@@ -762,6 +768,7 @@
   window.SZ_ROAM = {
     travel,
     chaseBall,
+    stopChase: stopMove,
     doTrick: runTrick,
     isBusy: () => busy,
     fxAt,

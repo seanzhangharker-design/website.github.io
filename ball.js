@@ -1,15 +1,15 @@
 /* =========================================================
-   ball.js — Grab-and-throw tennis ball with real bounce physics
-   • Click "🎾 Ball" (bottom right) to spawn / toss a tennis ball
-   • Grab and flick it anywhere on screen — bounces off walls & floor
-   • Your adopted dog automatically chases and catches the ball (+12 XP)!
+   ball.js — Grab-and-throw tennis ball with lively bounce physics
+   • Click "🎾 Ball" (or press B) to spawn / throw the ball
+   • Grab & flick it anywhere — lively wall/floor bounces & spin
+   • Your dog chases continuously in real time, playfully batting the
+     ball for a multi-bounce fetch rally before catching it (+15 XP)!
    ========================================================= */
 (() => {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const R = 19; // radius (38px ball)
-  const GRAV = 0.56;
-  const BOUNCE = 0.68;
-  const FRIC = 0.986;
+  const R = 19; // 38px ball
+  const GRAV = 0.46;
+  const BOUNCE = 0.78;
+  const FRIC = 0.992;
 
   const ball = document.createElement('div');
   ball.id = 'throwBall';
@@ -30,12 +30,12 @@
 
   let active = false, grabbing = false, raf = 0;
   let x = 200, y = 200, vx = 0, vy = 0, rot = 0;
-  let lastPtrX = 0, lastPtrY = 0, lastPtrT = 0, chaseTimer = 0, catching = false;
+  let lastPtrX = 0, lastPtrY = 0, lastPtrT = 0, chaseTimer = 0, chaseToken = 0;
 
   const sfx = () => typeof ensureSfx === 'function' ? ensureSfx() : null;
   function bounceSfx(speed) {
     const b = sfx();
-    if (!b || speed < 2.2) return;
+    if (!b || speed < 2) return;
     const t = ctx.currentTime;
     const vol = Math.min(.14, speed * .009);
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -54,21 +54,29 @@
 
   function triggerChase() {
     clearTimeout(chaseTimer);
-    if (!active || grabbing || catching || !window.SZ_PETS?.getActive() || !window.SZ_ROAM) return;
+    if (!active || grabbing || !window.SZ_PETS?.getActive() || !window.SZ_ROAM) return;
+    const my = ++chaseToken;
     chaseTimer = setTimeout(async () => {
-      if (!active || grabbing || catching) return;
-      catching = true;
-      const ok = await window.SZ_ROAM.chaseBall(() => ({ x, y, active: active && !grabbing }));
-      if (ok && active && !grabbing) {
-        // Happy catch bounce & pop the ball gently up!
-        vy = -10 - Math.random() * 4;
-        vx = (Math.random() - .5) * 9;
-        bounceSfx(10);
-        window.SZ_PETS?.addXp(12, 'fetch');
-        window.SZ_ROAM?.fxAt('CAUGHT! +12 XP', 0, -56, { dy: -40, size: 12, dur: 1100 });
+      if (my !== chaseToken || !active || grabbing) return;
+      const ok = await window.SZ_ROAM.chaseBall(
+        () => ({ x, y, active: active && !grabbing && my === chaseToken }),
+        dir => {
+          // Dog playfully bats the ball across the screen so the chase continues!
+          const toCenter = x < innerWidth * .25 ? 1 : (x > innerWidth * .75 ? -1 : (dir || (Math.random() < .5 ? 1 : -1)));
+          vx = toCenter * (11 + Math.random() * 7);
+          vy = -(10 + Math.random() * 6);
+          bounceSfx(13);
+        }
+      );
+      if (ok && my === chaseToken && active && !grabbing) {
+        // Celebratory pop-up toss when finally caught!
+        vx = (innerWidth / 2 - x) * .025;
+        vy = -11 - Math.random() * 3;
+        bounceSfx(11);
+        window.SZ_PETS?.addXp(15, 'fetch');
+        window.SZ_ROAM?.fxAt('CAUGHT! +15 XP', 0, -64, { dy: -44, size: 12, dur: 1200 });
       }
-      catching = false;
-    }, 320);
+    }, 180);
   }
 
   function step() {
@@ -77,7 +85,7 @@
       vy += GRAV;
       x += vx;
       y += vy;
-      rot += vx * 2.4;
+      rot += vx * 2.5;
 
       const minX = R + 8, maxX = innerWidth - R - 8;
       const minY = R + 62, maxY = innerHeight - R - 76;
@@ -90,9 +98,9 @@
         y = maxY;
         if (Math.abs(vy) > 1.8) bounceSfx(Math.abs(vy));
         vy = -Math.abs(vy) * BOUNCE;
-        if (Math.abs(vy) < 1.2) vy = 0;
+        if (Math.abs(vy) < 1.1) vy = 0;
         vx *= FRIC;
-        if (Math.abs(vx) < .08) vx = 0;
+        if (Math.abs(vx) < .06) vx = 0;
       }
       renderBall();
     }
@@ -105,31 +113,32 @@
       active = true;
       ball.hidden = false;
       x = innerWidth * .5;
-      y = Math.min(180, innerHeight * .3);
-      vx = (Math.random() < .5 ? -1 : 1) * (6 + Math.random() * 6);
-      vy = -7 - Math.random() * 4;
+      y = Math.min(180, innerHeight * .28);
+      vx = (Math.random() < .5 ? -1 : 1) * (9 + Math.random() * 7);
+      vy = -8 - Math.random() * 4;
       renderBall();
       if (!raf) raf = requestAnimationFrame(step);
       window.szSay && window.szSay('Grab & throw the ball! (Double-click to put away)');
     } else {
-      // Fresh toss across screen!
-      vx = (x < innerWidth / 2 ? 1 : -1) * (10 + Math.random() * 8);
-      vy = -13 - Math.random() * 5;
-      bounceSfx(12);
+      vx = (x < innerWidth / 2 ? 1 : -1) * (13 + Math.random() * 8);
+      vy = -14 - Math.random() * 5;
+      bounceSfx(13);
     }
     triggerChase();
   }
 
   function stow() {
-    active = false; grabbing = false; catching = false;
+    active = false; grabbing = false; ++chaseToken;
     clearTimeout(chaseTimer);
+    window.SZ_ROAM?.stopChase?.();
     ball.hidden = true;
   }
 
   ball.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
     e.stopPropagation();
-    grabbing = true; catching = false; clearTimeout(chaseTimer);
+    grabbing = true; ++chaseToken; clearTimeout(chaseTimer);
+    window.SZ_ROAM?.stopChase?.();
     ball.setPointerCapture(e.pointerId);
     ball.classList.add('grabbing');
     x = e.clientX; y = e.clientY; vx = 0; vy = 0;
@@ -149,14 +158,13 @@
     renderBall();
   });
 
-  ball.addEventListener('pointerup', e => {
+  ball.addEventListener('pointerup', () => {
     if (!grabbing) return;
     grabbing = false;
     ball.classList.remove('grabbing');
-    // Clamp max throw velocity so it stays crisp and playful
-    vx = Math.max(-28, Math.min(28, vx));
-    vy = Math.max(-28, Math.min(28, vy));
-    if (Math.hypot(vx, vy) < 2) { vy = -8; vx = (Math.random() - .5) * 6; }
+    vx = Math.max(-30, Math.min(30, vx));
+    vy = Math.max(-30, Math.min(30, vy));
+    if (Math.hypot(vx, vy) < 2.5) { vy = -11; vx = (Math.random() - .5) * 10; }
     if (!raf) raf = requestAnimationFrame(step);
     triggerChase();
   });
@@ -164,5 +172,10 @@
   ball.addEventListener('dblclick', e => { e.stopPropagation(); stow(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && active) stow(); });
 
-  window.SZ_BALL = { toss: spawnOrToss, stow, isActive: () => active };
+  window.SZ_BALL = {
+    toss: spawnOrToss,
+    stow,
+    isActive: () => active,
+    getPos: () => (active ? { x, y } : null),
+  };
 })();
